@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
-  "version": "1.0.0",
+  "name": "gladys-thermostat-sonde-externe",
+  "version": "0.1.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant: room sensor for Sonoff TRVZB valves, forced setpoint mode, frost-safe Off and boiler demand.",
   "type": "module",
   "main": "index.js",
   "scripts": {

@@ -1,177 +1,230 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Thermostat Sonde Externe",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Room sensor for Sonoff TRVZB valves, forced setpoint mode, frost-safe Off and boiler demand.",
+    "fr": "Sonde de pièce pour vannes Sonoff TRVZB, mode consigne forcée, Arrêt hors-gel et demande chaudière."
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "version": "0.1.0",
+  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.1.0",
+  "gladys_version": ">=4.86.0",
+  "cover_image": "https://raw.githubusercontent.com/makefunbetter/gladys-thermostat-sonde-externe/main/cover.png",
+  "categories": ["climate"],
+  "transports": ["local"],
   "config_schema": [
     {
-      "key": "intro",
+      "key": "mqtt_section",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Zigbee2MQTT broker",
+        "fr": "Broker de Zigbee2MQTT"
       },
-      "links": [
-        {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
-        }
-      ]
+      "description": {
+        "en": "An integration runs in its own sandbox and cannot read these values from Gladys. If Gladys installed Zigbee2MQTT, copy them from the Zigbee2MQTT integration, block “External tools connection”, and replace localhost with the IP address of the Gladys machine.",
+        "fr": "Une intégration tourne dans son propre bac à sable et ne peut pas lire ces valeurs dans Gladys. Si Gladys a installé Zigbee2MQTT, recopiez-les depuis l’intégration Zigbee2MQTT, bloc « Connexion d’outils externes », en remplaçant localhost par l’adresse IP de la machine Gladys."
+      }
     },
     {
-      "key": "latitude",
+      "key": "mqtt_url",
+      "type": "string",
+      "label": {
+        "en": "Broker URL",
+        "fr": "URL du broker"
+      },
+      "placeholder": {
+        "en": "e.g. mqtt://192.168.1.10:1884",
+        "fr": "ex. mqtt://192.168.1.10:1884"
+      },
+      "required": true
+    },
+    {
+      "key": "mqtt_username",
+      "type": "string",
+      "label": {
+        "en": "Username",
+        "fr": "Utilisateur"
+      },
+      "placeholder": {
+        "en": "e.g. gladys",
+        "fr": "ex. gladys"
+      }
+    },
+    {
+      "key": "mqtt_password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe"
+      }
+    },
+    {
+      "key": "mqtt_base_topic",
+      "type": "string",
+      "label": {
+        "en": "Zigbee2MQTT base topic",
+        "fr": "Topic de base Zigbee2MQTT"
+      },
+      "default": "zigbee2mqtt"
+    },
+    {
+      "key": "zones_section",
+      "type": "section",
+      "label": {
+        "en": "Heating zones",
+        "fr": "Zones de chauffage"
+      },
+      "description": {
+        "en": "One zone per line or separated by “;”: Name : SENSOR > VALVE1, VALVE2 : mode. Use the Zigbee2MQTT friendly names. Mode: injectee (the valve regulates with the room sensor) or forcee (the integration regulates and drives the valve). Example: Bedroom : TH_BEDROOM > TRV_BEDROOM : injectee",
+        "fr": "Une zone par ligne ou séparées par « ; » : Nom : SONDE > VANNE1, VANNE2 : mode. Utilisez les friendly names de Zigbee2MQTT. Mode : injectee (la vanne régule avec la sonde de la pièce) ou forcee (l’intégration régule et pilote la vanne). Exemple : Chambre : TU_CHAMBRE > TRV_CHAMBRE : injectee"
+      }
+    },
+    {
+      "key": "zones",
+      "type": "string",
+      "label": {
+        "en": "Zones",
+        "fr": "Zones"
+      },
+      "placeholder": {
+        "en": "Bedroom : TH_BEDROOM > TRV_BEDROOM : injectee",
+        "fr": "Chambre : TU_CHAMBRE > TRV_CHAMBRE : injectee"
+      },
+      "required": true
+    },
+    {
+      "key": "boiler_relay",
+      "type": "string",
+      "label": {
+        "en": "Boiler relay (Zigbee2MQTT name, optional)",
+        "fr": "Relais chaudière (nom Zigbee2MQTT, facultatif)"
+      },
+      "placeholder": {
+        "en": "e.g. BOILER_RELAY",
+        "fr": "ex. RELAIS_CHAUDIERE"
+      }
+    },
+    {
+      "key": "defaults_section",
+      "type": "section",
+      "label": {
+        "en": "Default valve settings",
+        "fr": "Réglages par défaut des vannes"
+      },
+      "description": {
+        "en": "Applied to every valve until you change it from the valve device in Gladys.",
+        "fr": "Appliqués à chaque vanne tant que vous ne les modifiez pas depuis l’appareil de la vanne dans Gladys."
+      }
+    },
+    {
+      "key": "default_pid",
+      "type": "boolean",
+      "label": {
+        "en": "PID regulation (smart temperature control)",
+        "fr": "Régulation PID (smart temperature control)"
+      },
+      "default": false
+    },
+    {
+      "key": "default_accuracy",
       "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "label": {
+        "en": "On/off accuracy (°C, 0.2 to 1)",
+        "fr": "Précision tout-ou-rien (°C, 0,2 à 1)"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "default": 0.4,
+      "min": 0.2,
+      "max": 1
     },
     {
-      "key": "longitude",
+      "key": "default_opening",
       "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "label": {
+        "en": "Max opening (%)",
+        "fr": "Ouverture max (%)"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "default": 100,
+      "min": 0,
+      "max": 100
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
+      "key": "default_closing",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+      "label": {
+        "en": "Closing (%) — keep 100",
+        "fr": "Fermeture (%) — laisser 100"
       },
-      "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
-    }
-  ],
-  "actions": [
-    {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
+      "default": 100,
+      "min": 0,
+      "max": 100
     },
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
-    }
-  ],
-  "scene_triggers": [
-    {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
-      "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+      "key": "forced_section",
+      "type": "section",
+      "label": {
+        "en": "Forced setpoint mode",
+        "fr": "Mode consigne forcée"
       },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
-        }
-      ],
-      "variables": [
-        {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
-        }
-      ]
-    }
-  ],
-  "scene_actions": [
-    {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
       "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
-      },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
-        {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
-        }
-      ]
-    }
-  ],
-  "widgets": [
+        "en": "The valve closes when the room reaches the setpoint and reopens at setpoint minus hysteresis. When open, the valve receives the high setpoint below.",
+        "fr": "La vanne se ferme quand la pièce atteint la consigne et se rouvre à consigne moins l’hystérésis. Ouverte, elle reçoit la consigne haute ci-dessous."
+      }
+    },
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "forced_hysteresis",
+      "type": "number",
+      "label": {
+        "en": "Hysteresis (°C)",
+        "fr": "Hystérésis (°C)"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "default": 0.3,
+      "min": 0.1,
+      "max": 2
+    },
+    {
+      "key": "forced_high_setpoint",
+      "type": "number",
+      "label": {
+        "en": "High setpoint sent to open the valve (°C)",
+        "fr": "Consigne haute envoyée pour ouvrir la vanne (°C)"
+      },
+      "default": 25,
+      "min": 18,
+      "max": 35
+    },
+    {
+      "key": "timing_section",
+      "type": "section",
+      "label": {
+        "en": "Timing",
+        "fr": "Temporisations"
+      },
+      "description": {
+        "en": "The valve falls back to its built-in sensor if it receives no external temperature for 2 hours.",
+        "fr": "La vanne repasse sur sa sonde intégrée si elle ne reçoit plus de température externe pendant 2 heures."
+      }
+    },
+    {
+      "key": "external_refresh_minutes",
+      "type": "number",
+      "label": {
+        "en": "Resend room temperature every (min)",
+        "fr": "Renvoi de la température de la pièce toutes les (min)"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 60
+    },
+    {
+      "key": "stale_minutes",
+      "type": "number",
+      "label": {
+        "en": "Ignore a silent valve or sensor after (min)",
+        "fr": "Ignorer une vanne ou sonde muette après (min)"
+      },
+      "default": 20,
+      "min": 5,
+      "max": 120
     }
   ]
 }

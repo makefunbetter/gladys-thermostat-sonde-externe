@@ -1,61 +1,64 @@
-# Demo Devices Template
+# External Sensor Thermostat
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Regulate your **Sonoff TRVZB** radiator valves on the **real room temperature** instead of the head sensor, which is skewed by the radiator's heat. The integration keeps the Gladys Climate widget, its schedule and its modes, and adds:
 
-## What you get
+- **Room sensor sent to the valve** (`injectee` mode): the valve regulates itself, on/off or PID, using your room sensor.
+- **Forced setpoint mode** (`forcee` mode): the integration regulates with your sensor and its own hysteresis, and opens or closes the valve, like Better Thermostat's "target temperature" mode.
+- **Frost-safe Off**: the Climate widget's Off puts the valve in `off`, so its own frost protection (`frost_protection_temperature`) applies.
+- **Boiler demand**: a relay (circulator, boiler contact) turns ON as soon as one valve heats, and OFF as soon as none does.
+- **Per-valve settings from Gladys**: PID, accuracy, opening and closing, without opening Zigbee2MQTT.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+Supported valves: **Sonoff TRVZB** (firmware 1.3.0+ for accuracy, 1.4+ for PID).
 
-## Configuration
+## 1. Prepare Zigbee2MQTT
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+In the Zigbee2MQTT UI, **Reporting** tab of each device (wake the device with a button press before applying):
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+- **Valve**: add `hvacThermostat` / `runningState`, min `0`, max `3600`, change `0`. Without it, the valve does not report on its own when it starts heating (the integration still polls it every 5 min).
+- **Sensor** (e.g. SNZB-02D): set `msTemperatureMeasurement` / `measuredValue` to min `30`, max `900`, change `10` (0.1 °C). Many sensors only report a 1 °C change by default, too coarse for regulation.
 
-## Actions
+In the valve **Settings**, set `frost_protection_temperature` to 7 °C: this is the temperature kept while the room is Off.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+## 2. Configure the integration
 
-## Scenes
+**Broker**: copy the URL, username and password from the Gladys Zigbee2MQTT integration ("External tools connection" block), replacing `localhost` with the Gladys machine IP, e.g. `mqtt://192.168.1.10:1884`.
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+**Zones**: one per line or separated by `;`, using Zigbee2MQTT friendly names:
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+```
+Bedroom : TH_BEDROOM > TRV_BEDROOM : injectee
+Living  : TH_LIVING > TRV_LIVING_1, TRV_LIVING_2 : injectee
+Office  : TH_OFFICE > TRV_OFFICE : forcee
+```
 
-## Dashboard
+**Boiler relay** (optional): friendly name of a Zigbee2MQTT relay accepting `{"state":"ON"}` and `{"state":"OFF"}`.
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+## 3. Create the devices and Climate zones
+
+In the integration's **Discovery** tab, create:
+
+- **Thermostat <zone>**: setpoint, room temperature, heating;
+- **Vanne <name>**: heating, external sensor active, PID regulation, accuracy (tenths of °C: 4 = 0.4 °C), max opening, closing;
+- **Demande chaudière** (boiler demand).
+
+Then in Gladys create one Climate zone per room, of type **"Real thermostat (the device regulates itself)"**, on the **Thermostat <zone>** device (not on the valve). Schedule, override until the next slot and Off work as usual.
+
+## How it works
+
+|                           | `injectee` mode                                         | `forcee` mode                                            |
+| ------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
+| Who regulates             | The valve, on the room temperature                      | The integration (adjustable hysteresis)                  |
+| Sent to the valve         | Setpoint + room temperature every 5 min                 | `heat` + high setpoint to open, `off` to close           |
+| If Gladys stops           | The valve falls back to its built-in sensor (after 2 h) | The valve keeps its last state                           |
+| If the sensor goes silent | Same, valve fallback                                    | Fallback: the valve regulates on its own at the setpoint |
+
+- **Off**: Gladys sends the minimum setpoint (4 °C). The integration then puts the zone's valves in `off`.
+- **Valve knob** (`injectee` mode): if someone changes the setpoint on the valve, it is adopted for the whole zone and sent back to Gladys.
+- **Several valves per zone**: they get the same temperature and setpoint, each keeps its own settings. Avoid mixing PID and on/off in one zone.
+- **In PID**, the valve accepts neither opening, closing nor accuracy: those settings are kept and applied when PID is turned off.
+- **Closing**: keep 100 %. Below that, the valve lets water through even when closed, and the room heats whenever the circulator runs for another room.
+- **Boiler demand**: a valve silent for more than 20 min is ignored. A valve opening for frost protection does trigger the boiler.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+Configuration tab → **Logs**: the integration reports valves or sensors not found in Zigbee2MQTT, unsupported models, silent valves and every boiler demand change.

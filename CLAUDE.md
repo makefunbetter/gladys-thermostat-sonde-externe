@@ -10,6 +10,8 @@ no build step) that runs in its own sandboxed Docker container and talks to
 Gladys through
 [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js),
 its only runtime dependency. It started from the official JavaScript template.
+It drives Sonoff TRVZB valves through Zigbee2MQTT (MQTT) with a room sensor, and
+computes a boiler demand.
 
 ## Commands
 
@@ -17,7 +19,7 @@ its only runtime dependency. It started from the official JavaScript template.
 npm install
 npm test                                  # node --test, the built-in runner
 node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test --test-name-pattern "chaudière" # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -31,16 +33,17 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
+index.js                          SDK + MQTT wiring only: handlers registered before connect()
+src/controller.js                 all the logic, no I/O: injection, Off, forced mode, boiler demand
+src/regulation.js                 pure decisions (hysteresis, boiler demand)
+src/profiles/sonoff-trvzb.js      everything specific to the Sonoff TRVZB (attributes, values, limits)
+src/devices.js                    devices published to Gladys (zone thermostat, valve, boiler)
+src/config.js                     DEFAULTS (mirrors the manifest defaults) + zone parsing
+src/mqtt-client.js                minimal MQTT 3.1.1 client (no dependency)
+src/store.js                      state persisted in /data (setpoints, valve settings)
+gladys-assistant-integration.json manifest: name, config_schema, image...
 docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+test/                             node --test (controller driven with a fake clock)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
