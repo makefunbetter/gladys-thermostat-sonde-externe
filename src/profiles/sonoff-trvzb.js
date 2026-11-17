@@ -37,6 +37,14 @@ export const LIMITS = {
   accuracyMax: 1,
 };
 
+// Les trois façons de réguler une zone
+export const REGULATION = {
+  TRV_ONOFF: 'trv-onoff', // la vanne régule en tout-ou-rien sur la sonde de la pièce
+  TRV_PID: 'trv-pid', // la vanne régule en PID sur la sonde de la pièce
+  FORCED: 'forced', // l'intégration régule et ouvre/ferme la vanne
+};
+export const REGULATIONS = Object.values(REGULATION);
+
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const roundStep = (v, step) => Math.round(v / step) * step;
 const round1 = (v) => Math.round(v * 10) / 10;
@@ -49,35 +57,29 @@ export function normalizeExternal(v) {
   return clamp(round1(v), LIMITS.externalMin, LIMITS.externalMax);
 }
 
-// Précision (hystérésis) exprimée en valeur positive (0,2 à 1 °C), par pas de 0,2.
+// Hystérésis de la vanne (0,2 à 1 °C par pas de 0,2), exprimée en valeur positive.
 export function normalizeAccuracy(v) {
   return round1(clamp(roundStep(v, 0.2), LIMITS.accuracyMin, LIMITS.accuracyMax));
 }
 
 /**
- * Réglages mécaniques/de régulation voulus sur la vanne.
- * @param {'injectee'|'forcee'} mode
- * @param {{pid:boolean, accuracy:number, opening:number, closing:number}} s
+ * Réglages voulus sur la vanne selon la régulation de sa zone.
+ * @param {string} regulation REGULATION.*
+ * @param {number} hysteresis hystérésis de la zone (°C)
+ * @param {{opening:number, closing:number}} s réglages propres à la vanne
+ * @param {boolean} useRoomSensor la zone a une sonde : la vanne doit l'utiliser
  */
-export function desiredSettings(mode, s) {
-  if (mode === 'injectee') {
-    if (s.pid) {
-      // En PID, ouverture/fermeture/précision ne sont pas acceptées par la vanne.
-      return { [P.sensorSelect]: V.sensorRemote, [P.pid]: true };
-    }
-    return {
-      [P.sensorSelect]: V.sensorRemote,
-      [P.pid]: false,
-      [P.accuracy]: -normalizeAccuracy(s.accuracy),
-      [P.opening]: Math.round(clamp(s.opening, 0, 100)),
-      [P.closing]: Math.round(clamp(s.closing, 0, 100)),
-    };
+export function desiredSettings(regulation, hysteresis, s, useRoomSensor = true) {
+  const sensor = useRoomSensor && regulation !== REGULATION.FORCED ? V.sensorRemote : V.sensorLocal;
+  if (regulation === REGULATION.TRV_PID) {
+    // En PID, ouverture/fermeture/précision ne sont pas acceptées par la vanne.
+    return { [P.sensorSelect]: sensor, [P.pid]: true };
   }
-  // Mode forcé : la vanne n'est qu'un actionneur, elle garde sa sonde interne.
   return {
-    [P.sensorSelect]: V.sensorLocal,
+    [P.sensorSelect]: sensor,
     [P.pid]: false,
-    [P.accuracy]: -LIMITS.accuracyMin,
+    [P.accuracy]:
+      regulation === REGULATION.FORCED ? -LIMITS.accuracyMin : -normalizeAccuracy(hysteresis),
     [P.opening]: Math.round(clamp(s.opening, 0, 100)),
     [P.closing]: Math.round(clamp(s.closing, 0, 100)),
   };
@@ -102,8 +104,4 @@ export function isApplied(prop, desired, reported) {
 
 export function isHeating(reported) {
   return reported?.[P.runningState] === V.running;
-}
-
-export function isExternalActive(reported) {
-  return reported?.[P.sensorSelect] === V.sensorRemote;
 }

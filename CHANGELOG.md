@@ -12,15 +12,19 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- One thermostat per zone (room sensor + one or more Sonoff TRVZB valves), to
-  use as a "Real thermostat" Climate zone in Gladys: schedule, override and Off
-  keep working as usual.
-- `injectee` mode: the room temperature is sent to the valves
-  (`external_temperature_input`), which regulate on/off or with their PID.
-- `forcee` mode: the integration regulates with its own hysteresis and opens or
-  closes the valves, like Better Thermostat's "target temperature" mode.
-- Gladys Off puts the valves in `off`, so their own frost protection applies.
-- Boiler demand: a relay turns ON as soon as one valve heats, OFF as soon as
-  none does; silent valves are ignored.
-- Per-valve settings from Gladys: PID, accuracy, max opening, closing.
+- Nothing to type: valves (Sonoff TRVZB), temperature sensors and relay outputs
+  are found in Zigbee2MQTT and offered in the Discovery tab.
+- Heating zones follow the Gladys rooms: one "Thermostat <room>" per room that
+  contains a valve, with all its valves and sensors (averaged).
+- Works with the Gladys thermostat ("Real thermostat" Climate zone): setpoint,
+  `mode` (real Off), `operating-state`, room temperature and humidity.
+- Three regulations per room, chosen from Gladys: valve on/off or valve PID on
+  the room temperature, or forced setpoint (the integration regulates and
+  opens/closes the valve, like Better Thermostat's "target temperature").
+- One hysteresis per room, sent to the valve or applied by the integration.
+- Off puts the valves in `off`, so their own frost protection applies.
+- Boiler demand on one or several circuits (circulators), multi-channel relay
+  modules included (`state_l1`, `state_l2`…); silent valves are ignored.
+- Per-valve max opening and closing, from Gladys.
 - Built-in MQTT 3.1.1 client: no extra dependency.
+- End-to-end test with the SDK's fake Gladys and a real Zigbee2MQTT catalog.

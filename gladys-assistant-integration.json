@@ -3,11 +3,11 @@
   "type": "device",
   "name": "Thermostat Sonde Externe",
   "description": {
-    "en": "Room sensor for Sonoff TRVZB valves, forced setpoint mode, frost-safe Off and boiler demand.",
-    "fr": "Sonde de pièce pour vannes Sonoff TRVZB, mode consigne forcée, Arrêt hors-gel et demande chaudière."
+    "en": "Works with the Gladys thermostat: room sensor for Sonoff TRVZB valves, frost-safe Off, boiler.",
+    "fr": "Compatible thermostat Gladys : sonde de pièce pour vannes Sonoff TRVZB, hors-gel et chaudière."
   },
-  "version": "0.1.0",
-  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.1.0",
+  "version": "0.2.0",
+  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.2.0",
   "gladys_version": ">=4.86.0",
   "cover_image": "https://raw.githubusercontent.com/makefunbetter/gladys-thermostat-sonde-externe/main/cover.png",
   "categories": ["climate"],
@@ -68,116 +68,73 @@
       "default": "zigbee2mqtt"
     },
     {
-      "key": "zones_section",
+      "key": "setup_section",
       "type": "section",
       "label": {
-        "en": "Heating zones",
-        "fr": "Zones de chauffage"
+        "en": "Rooms and devices",
+        "fr": "Pièces et appareils"
       },
       "description": {
-        "en": "One zone per line or separated by “;”: Name : SENSOR > VALVE1, VALVE2 : mode. Use the Zigbee2MQTT friendly names. Mode: injectee (the valve regulates with the room sensor) or forcee (the integration regulates and drives the valve). Example: Bedroom : TH_BEDROOM > TRV_BEDROOM : injectee",
-        "fr": "Une zone par ligne ou séparées par « ; » : Nom : SONDE > VANNE1, VANNE2 : mode. Utilisez les friendly names de Zigbee2MQTT. Mode : injectee (la vanne régule avec la sonde de la pièce) ou forcee (l’intégration régule et pilote la vanne). Exemple : Chambre : TU_CHAMBRE > TRV_CHAMBRE : injectee"
-      }
-    },
-    {
-      "key": "zones",
-      "type": "string",
-      "label": {
-        "en": "Zones",
-        "fr": "Zones"
-      },
-      "placeholder": {
-        "en": "Bedroom : TH_BEDROOM > TRV_BEDROOM : injectee",
-        "fr": "Chambre : TU_CHAMBRE > TRV_CHAMBRE : injectee"
-      },
-      "required": true
-    },
-    {
-      "key": "boiler_relay",
-      "type": "string",
-      "label": {
-        "en": "Boiler relay (Zigbee2MQTT name, optional)",
-        "fr": "Relais chaudière (nom Zigbee2MQTT, facultatif)"
-      },
-      "placeholder": {
-        "en": "e.g. BOILER_RELAY",
-        "fr": "ex. RELAIS_CHAUDIERE"
+        "en": "Nothing to type here: the valves, temperature sensors and relay outputs found in Zigbee2MQTT appear in the Discovery tab. Add each one to its room. Every room containing a valve then gets a \"Thermostat <room>\" device: add it too, and use it in a Gladys Climate zone of type \"Real thermostat\". Add the relay output that drives your boiler or circulator; with several outputs, choose the circuit of each thermostat.",
+        "fr": "Rien à saisir ici : les vannes, sondes de température et sorties de relais trouvées dans Zigbee2MQTT apparaissent dans l'onglet Découverte. Ajoutez chacune dans sa pièce. Chaque pièce qui contient une vanne reçoit alors un appareil « Thermostat <pièce> » : ajoutez-le aussi, et utilisez-le dans une zone Climat de Gladys de type « Thermostat réel ». Ajoutez la sortie de relais qui commande votre chaudière ou votre circulateur ; avec plusieurs sorties, choisissez le circuit de chaque thermostat."
       }
     },
     {
       "key": "defaults_section",
       "type": "section",
       "label": {
-        "en": "Default valve settings",
-        "fr": "Réglages par défaut des vannes"
+        "en": "Defaults for new rooms",
+        "fr": "Réglages par défaut des nouvelles pièces"
       },
       "description": {
-        "en": "Applied to every valve until you change it from the valve device in Gladys.",
-        "fr": "Appliqués à chaque vanne tant que vous ne les modifiez pas depuis l’appareil de la vanne dans Gladys."
+        "en": "Each room thermostat can then be changed from Gladys (Regulation and Hysteresis features).",
+        "fr": "Chaque thermostat de pièce reste modifiable ensuite depuis Gladys (fonctionnalités Régulation et Hystérésis)."
       }
     },
     {
-      "key": "default_pid",
-      "type": "boolean",
+      "key": "default_regulation",
+      "type": "select",
       "label": {
-        "en": "PID regulation (smart temperature control)",
-        "fr": "Régulation PID (smart temperature control)"
+        "en": "Regulation",
+        "fr": "Régulation"
       },
-      "default": false
+      "default": "trv-onoff",
+      "options": [
+        {
+          "value": "trv-onoff",
+          "label": {
+            "en": "Valve – on/off (room sensor)",
+            "fr": "Vanne – tout-ou-rien (sonde de pièce)"
+          }
+        },
+        {
+          "value": "trv-pid",
+          "label": {
+            "en": "Valve – PID (room sensor)",
+            "fr": "Vanne – PID (sonde de pièce)"
+          }
+        },
+        {
+          "value": "forced",
+          "label": {
+            "en": "Gladys – forced setpoint",
+            "fr": "Gladys – consigne forcée"
+          }
+        }
+      ]
     },
     {
-      "key": "default_accuracy",
-      "type": "number",
-      "label": {
-        "en": "On/off accuracy (°C, 0.2 to 1)",
-        "fr": "Précision tout-ou-rien (°C, 0,2 à 1)"
-      },
-      "default": 0.4,
-      "min": 0.2,
-      "max": 1
-    },
-    {
-      "key": "default_opening",
-      "type": "number",
-      "label": {
-        "en": "Max opening (%)",
-        "fr": "Ouverture max (%)"
-      },
-      "default": 100,
-      "min": 0,
-      "max": 100
-    },
-    {
-      "key": "default_closing",
-      "type": "number",
-      "label": {
-        "en": "Closing (%) — keep 100",
-        "fr": "Fermeture (%) — laisser 100"
-      },
-      "default": 100,
-      "min": 0,
-      "max": 100
-    },
-    {
-      "key": "forced_section",
-      "type": "section",
-      "label": {
-        "en": "Forced setpoint mode",
-        "fr": "Mode consigne forcée"
-      },
-      "description": {
-        "en": "The valve closes when the room reaches the setpoint and reopens at setpoint minus hysteresis. When open, the valve receives the high setpoint below.",
-        "fr": "La vanne se ferme quand la pièce atteint la consigne et se rouvre à consigne moins l’hystérésis. Ouverte, elle reçoit la consigne haute ci-dessous."
-      }
-    },
-    {
-      "key": "forced_hysteresis",
+      "key": "default_hysteresis",
       "type": "number",
       "label": {
         "en": "Hysteresis (°C)",
         "fr": "Hystérésis (°C)"
       },
-      "default": 0.3,
+      "description": {
+        "en": "The valve closes at the setpoint and reopens at setpoint minus hysteresis. Ignored in PID.",
+        "fr": "La vanne se ferme à la consigne et se rouvre à consigne moins l'hystérésis. Ignorée en PID."
+      },
+      "default": 0.4,
       "min": 0.1,
       "max": 2
     },

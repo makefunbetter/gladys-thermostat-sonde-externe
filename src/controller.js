@@ -1,32 +1,35 @@
 // Cœur de l'intégration : aucune entrée/sortie directe.
-// Il reçoit des événements (messages Zigbee2MQTT, commandes Gladys, tic d'horloge)
-// et produit des sorties via `out` :
+// Il reçoit des événements (messages Zigbee2MQTT, commandes Gladys, tic d'horloge,
+// changement de topologie) et produit des sorties via `out` :
 //   out.mqtt(nomAppareil, payload)     -> zigbee2mqtt/<nom>/set
 //   out.mqttGet(nomAppareil, payload)  -> zigbee2mqtt/<nom>/get
-//   out.state(kind, id, key, value)    -> état d'une fonctionnalité Gladys
+//   out.state(kind, id, key, value)    -> état d'une fonctionnalité Gladys (string = texte)
 import {
   P,
   V,
   LIMITS,
-  SUPPORTED_MODELS,
+  REGULATION,
+  REGULATIONS,
   desiredSettings,
   isApplied,
   isHeating,
-  isExternalActive,
   normalizeSetpoint,
   normalizeExternal,
-  normalizeAccuracy,
 } from './profiles/sonoff-trvzb.js';
-import { forcedDecision, boilerDemand } from './regulation.js';
+import { forcedDecision } from './regulation.js';
 
 export const RESEND_MS = 10 * 60_000; // renvoi d'un réglage non pris en compte
-export const RELAY_RESEND_MS = 5 * 60_000; // resynchronisation du relais chaudière
+export const RELAY_RESEND_MS = 5 * 60_000; // resynchronisation des sorties chaudière
 export const ADOPT_GRACE_MS = 2 * 60_000; // délai avant d'attribuer un changement de consigne à la molette
-const OFF_THRESHOLD = LIMITS.setpointMin + 0.01; // « Arrêt » de Gladys = consigne minimale
+export const MODE = { OFF: 0, HEATING: 1 }; // THERMOSTAT_MODE de Gladys
+export const NO_CIRCUIT = 'none';
+const OFF_THRESHOLD = LIMITS.setpointMin + 0.01; // consigne minimale = arrêt (thermostat sans mode)
 
 const round1 = (v) => Math.round(v * 10) / 10;
 const same = (a, b) =>
   typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 0.05 : a === b;
+const average = (values) =>
+  values.length ? round1(values.reduce((a, b) => a + b, 0) / values.length) : null;
 
 export class Controller {
   constructor({ config, store, now = Date.now, out, log = console }) {
@@ -35,66 +38,155 @@ export class Controller {
     this.now = now;
     this.out = out;
     this.log = log;
+    this.zones = new Map(); // id de pièce -> zone
+    this.valves = new Map(); // ieee -> vanne
+    this.sensors = new Map(); // ieee -> sonde
+    this.outputs = new Map(); // id -> sortie (circuit)
+    this.byName = new Map(); // friendly name -> { kind, id }
+    this.cache = new Map(); // derniers états publiés vers Gladys
+    this.startedAt = now();
+  }
+
+  // ---------------------------------------------------------------- topologie
+
+  /** Met à jour zones, vannes, sondes et sorties en gardant l'état de ce qui existait déjà. */
+  setTopology({ zones = [], outputs = [] }) {
+    const old = {
+      zones: this.zones,
+      valves: this.valves,
+      sensors: this.sensors,
+      outputs: this.outputs,
+    };
     this.zones = new Map();
     this.valves = new Map();
-    this.sensors = new Map(); // nom de sonde -> [id de zone]
-    this.cache = new Map(); // derniers états publiés vers Gladys
-    this.boiler = { on: false, sent: null, sentAt: 0 };
-    this.startedAt = now();
+    this.sensors = new Map();
+    this.outputs = new Map();
+    this.byName = new Map();
+    const d = this.cfg.defaults;
 
-    for (const z of config.zones) {
-      const saved = store.getZone(z.id);
-      this.zones.set(z.id, {
-        ...z,
-        setpoint: typeof saved?.setpoint === 'number' ? saved.setpoint : null,
-        temp: null,
-        tempAt: 0,
+    for (const z of zones) {
+      const saved = this.store.getZone(z.id) || {};
+      const prev = old.zones.get(z.id);
+      const zone = prev || {
+        id: z.id,
+        setpoint: typeof saved.setpoint === 'number' ? saved.setpoint : null,
+        mode: typeof saved.mode === 'number' ? saved.mode : null,
+        regulation: REGULATIONS.includes(saved.regulation) ? saved.regulation : d.regulation,
+        hysteresis: typeof saved.hysteresis === 'number' ? saved.hysteresis : d.hysteresis,
+        circuit: typeof saved.circuit === 'string' ? saved.circuit : null,
         injected: null,
         injectedAt: 0,
         forcedOn: false,
         fallback: false,
-      });
-      if (!this.sensors.has(z.sensor)) this.sensors.set(z.sensor, []);
-      this.sensors.get(z.sensor).push(z.id);
-      for (const name of z.valves) {
-        this.valves.set(name, {
-          name,
-          zoneId: z.id,
-          settings: { ...config.defaults, ...(store.getValve(name) || {}) },
+      };
+      zone.name = z.name;
+      zone.valveIds = z.valves.map((v) => v.ieee);
+      zone.sensorIds = z.sensors.map((s) => s.ieee);
+      this.zones.set(z.id, zone);
+
+      for (const s of z.sensors) {
+        const sensor = old.sensors.get(s.ieee) || {
+          id: s.ieee,
+          temp: null,
+          humidity: null,
+          tempAt: 0,
+        };
+        sensor.name = s.name;
+        sensor.zoneIds = [...(this.sensors.get(s.ieee)?.zoneIds || []), z.id];
+        this.sensors.set(s.ieee, sensor);
+        this.byName.set(s.name, { kind: 'sensor', id: s.ieee });
+      }
+      for (const v of z.valves) {
+        const valve = old.valves.get(v.ieee) || {
+          id: v.ieee,
+          settings: {
+            opening: d.opening,
+            closing: d.closing,
+            ...(this.store.getValve(v.ieee) || {}),
+          },
           reported: {},
           heating: false,
           lastSeen: 0,
           polledAt: 0,
           staleLogged: false,
           sent: {},
-        });
+        };
+        valve.name = v.name;
+        valve.zoneId = z.id;
+        this.valves.set(v.ieee, valve);
+        this.byName.set(v.name, { kind: 'valve', id: v.ieee });
       }
     }
+    for (const o of outputs) {
+      const output = old.outputs.get(o.id) || { sent: null, sentAt: 0, on: false };
+      Object.assign(output, {
+        id: o.id,
+        name: o.name,
+        label: o.label,
+        property: o.property,
+        valueOn: o.valueOn,
+        valueOff: o.valueOff,
+      });
+      this.outputs.set(o.id, output);
+    }
+
+    // Nouvelles vannes : on lit leur état ; toutes : réglages à jour (sonde ajoutée, etc.)
+    for (const v of this.valves.values()) {
+      if (!old.valves.has(v.id)) {
+        this.out.mqttGet(v.name, { [P.runningState]: '', [P.sensorSelect]: '' });
+        v.polledAt = this.now();
+      }
+      this.reconcile(v);
+    }
+    this.republishAll();
+    this.updateOutputs();
   }
 
   // ---------------------------------------------------------------- utilitaires
 
   isKnownDevice(name) {
-    return this.sensors.has(name) || this.valves.has(name) || name === this.cfg.boilerRelay;
-  }
-
-  zoneOf(valve) {
-    return this.zones.get(valve.zoneId);
+    return this.byName.has(name);
   }
 
   zoneValves(zone) {
-    return zone.valves.map((n) => this.valves.get(n));
+    return zone.valveIds.map((id) => this.valves.get(id)).filter(Boolean);
   }
 
   isZoneOff(zone) {
-    return zone.setpoint !== null && zone.setpoint <= OFF_THRESHOLD;
+    return zone.mode === MODE.OFF || (zone.setpoint !== null && zone.setpoint <= OFF_THRESHOLD);
   }
 
   isFresh(ts) {
     return ts > 0 && this.now() - ts < this.cfg.timing.staleMs;
   }
 
+  zoneTemp(zone) {
+    return average(
+      zone.sensorIds
+        .map((id) => this.sensors.get(id))
+        .filter((s) => s && s.temp !== null && this.isFresh(s.tempAt))
+        .map((s) => s.temp),
+    );
+  }
+
+  zoneHumidity(zone) {
+    return average(
+      zone.sensorIds
+        .map((id) => this.sensors.get(id))
+        .filter((s) => s && s.humidity !== null && this.isFresh(s.tempAt))
+        .map((s) => s.humidity),
+    );
+  }
+
+  /** Circuit effectif d'une zone : son choix, sinon la seule sortie existante. */
+  zoneCircuit(zone) {
+    if (zone.circuit === NO_CIRCUIT) return null;
+    if (zone.circuit && this.outputs.has(zone.circuit)) return zone.circuit;
+    return this.outputs.size === 1 ? [...this.outputs.keys()][0] : null;
+  }
+
   emit(kind, id, key, value) {
+    if (value === null || value === undefined) return;
     const v = typeof value === 'boolean' ? (value ? 1 : 0) : value;
     const k = `${kind}|${id}|${key}`;
     if (this.cache.get(k) === v) return;
@@ -102,75 +194,93 @@ export class Controller {
     this.out.state(kind, id, key, v);
   }
 
-  // ---------------------------------------------------------------- démarrage
+  /** Republie tous les états (après création d'un appareil, Gladys a oublié les précédents). */
+  republishAll() {
+    this.cache.clear();
+    for (const zone of this.zones.values()) this.emitZone(zone);
+    for (const v of this.valves.values()) this.emitValve(v);
+    for (const s of this.sensors.values()) {
+      this.emit('sensor', s.id, 'temperature', s.temp);
+      this.emit('sensor', s.id, 'humidity', s.humidity);
+    }
+    for (const o of this.outputs.values()) this.emit('output', o.id, 'demand', o.on);
+  }
+
+  emitZone(zone) {
+    this.emit('zone', zone.id, 'setpoint', zone.setpoint);
+    this.emit('zone', zone.id, 'mode', this.isZoneOff(zone) ? MODE.OFF : MODE.HEATING);
+    this.emit('zone', zone.id, 'temperature', this.zoneTemp(zone));
+    this.emit('zone', zone.id, 'humidity', this.zoneHumidity(zone));
+    this.emit('zone', zone.id, 'regulation', zone.regulation);
+    this.emit('zone', zone.id, 'hysteresis', Math.round(zone.hysteresis * 10));
+    this.emit('zone', zone.id, 'circuit', this.zoneCircuit(zone) ?? NO_CIRCUIT);
+    this.emit(
+      'zone',
+      zone.id,
+      'operating',
+      this.zoneValves(zone).some((v) => v.heating && this.isFresh(v.lastSeen)),
+    );
+  }
+
+  emitValve(v) {
+    this.emit('valve', v.id, 'operating', v.heating && this.isFresh(v.lastSeen));
+    this.emit('valve', v.id, 'opening', v.settings.opening);
+    this.emit('valve', v.id, 'closing', v.settings.closing);
+  }
+
+  // ---------------------------------------------------------------- connexion
 
   onMqttConnected() {
-    // (Re)connexion : ce qui a été « envoyé » pendant une coupure a pu être perdu,
-    // on repart d'une ardoise propre pour tout renvoyer.
-    this.boiler.sent = null;
+    // (Re)connexion : ce qui a été « envoyé » pendant une coupure a pu être perdu.
+    for (const o of this.outputs.values()) o.sent = null;
     for (const zone of this.zones.values()) zone.injectedAt = 0;
-    for (const v of this.valves.values()) v.sent = {};
-    for (const zone of this.zones.values()) {
-      if (zone.setpoint !== null) this.emit('zone', zone.id, 'setpoint', zone.setpoint);
-    }
     for (const v of this.valves.values()) {
-      this.emitValveSettings(v);
+      v.sent = {};
       this.out.mqttGet(v.name, { [P.runningState]: '', [P.sensorSelect]: '' });
       v.polledAt = this.now();
       this.reconcile(v);
     }
-    this.updateBoiler();
-  }
-
-  /** Vérifie, à partir de zigbee2mqtt/bridge/devices, que les appareils existent et sont supportés. */
-  handleBridgeDevices(list) {
-    if (!Array.isArray(list)) return;
-    const byName = new Map(list.map((d) => [d.friendly_name, d]));
-    for (const v of this.valves.values()) {
-      const d = byName.get(v.name);
-      if (!d)
-        this.log.warn(
-          `Vanne « ${v.name} » introuvable dans Zigbee2MQTT (vérifiez le friendly name).`,
-        );
-      else if (!SUPPORTED_MODELS.includes(d.definition?.model)) {
-        this.log.warn(
-          `Vanne « ${v.name} » : modèle ${d.definition?.model ?? 'inconnu'} non supporté (supportés : ${SUPPORTED_MODELS.join(', ')}).`,
-        );
-      }
-    }
-    for (const s of this.sensors.keys()) {
-      if (!byName.has(s))
-        this.log.warn(`Sonde « ${s} » introuvable dans Zigbee2MQTT (vérifiez le friendly name).`);
-    }
-    if (this.cfg.boilerRelay && !byName.has(this.cfg.boilerRelay)) {
-      this.log.warn(`Relais chaudière « ${this.cfg.boilerRelay} » introuvable dans Zigbee2MQTT.`);
-    }
+    this.republishAll();
+    this.updateOutputs();
   }
 
   // ---------------------------------------------------------------- messages Zigbee2MQTT
 
   handleDeviceMessage(name, payload) {
     if (!payload || typeof payload !== 'object') return;
-    if (this.sensors.has(name)) this.onSensor(name, payload);
-    if (this.valves.has(name)) this.onValve(name, payload);
+    const ref = this.byName.get(name);
+    if (ref?.kind === 'sensor') this.onSensor(ref.id, payload);
+    if (ref?.kind === 'valve') this.onValve(ref.id, payload);
   }
 
-  onSensor(name, payload) {
-    if (typeof payload.temperature !== 'number') return;
-    for (const zoneId of this.sensors.get(name)) {
+  onSensor(id, payload) {
+    const s = this.sensors.get(id);
+    if (!s || typeof payload.temperature !== 'number') return;
+    s.temp = round1(payload.temperature);
+    s.tempAt = this.now();
+    if (typeof payload.humidity === 'number') s.humidity = round1(payload.humidity);
+    this.emit('sensor', s.id, 'temperature', s.temp);
+    this.emit('sensor', s.id, 'humidity', s.humidity);
+    for (const zoneId of s.zoneIds) {
       const zone = this.zones.get(zoneId);
-      zone.temp = round1(payload.temperature);
-      zone.tempAt = this.now();
-      this.emit('zone', zone.id, 'temperature', zone.temp);
-      if (zone.mode === 'injectee') this.inject(zone, false);
-      else this.evaluateForced(zone);
+      if (!zone) continue;
+      this.emit('zone', zone.id, 'temperature', this.zoneTemp(zone));
+      this.emit('zone', zone.id, 'humidity', this.zoneHumidity(zone));
+      if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);
+      else this.inject(zone, false);
     }
   }
 
-  onValve(name, payload) {
-    const v = this.valves.get(name);
-    const zone = this.zoneOf(v);
+  onValve(id, payload) {
+    const v = this.valves.get(id);
+    const zone = this.zones.get(v.zoneId);
     const prevSetpoint = v.reported[P.setpoint];
+    // Une valeur rapportée bien après notre envoi et différente de celui-ci :
+    // l'ordre n'a pas été appliqué ou a été modifié ailleurs, on le renverra tout de suite.
+    for (const [prop, value] of Object.entries(payload)) {
+      const s = v.sent[prop];
+      if (s && this.now() - s.ts > 30_000 && !same(value, s.value)) delete v.sent[prop];
+    }
     Object.assign(v.reported, payload);
     v.lastSeen = this.now();
     v.heating = isHeating(v.reported);
@@ -178,28 +288,33 @@ export class Controller {
       this.log.info(`Vanne « ${v.name} » de nouveau joignable.`);
       v.staleLogged = false;
     }
-
-    if (zone.mode === 'injectee' && typeof payload[P.setpoint] === 'number') {
+    if (zone.regulation !== REGULATION.FORCED && typeof payload[P.setpoint] === 'number') {
       this.maybeAdoptSetpoint(zone, v, prevSetpoint, payload[P.setpoint]);
     }
-
-    this.emit('valve', v.name, 'heating', v.heating);
-    this.emit('valve', v.name, 'external', isExternalActive(v.reported));
+    this.emitValve(v);
     this.reconcile(v);
-    this.updateZoneHeating(zone);
-    this.updateBoiler();
+    this.emit(
+      'zone',
+      zone.id,
+      'operating',
+      this.zoneValves(zone).some((x) => x.heating && this.isFresh(x.lastSeen)),
+    );
+    this.updateOutputs();
   }
 
   /**
-   * En mode injecté, si quelqu'un tourne la molette de la vanne, on reprend
-   * cette consigne pour toute la zone (et on la renvoie à Gladys) au lieu de
-   * se battre avec l'utilisateur.
+   * Si quelqu'un tourne la molette de la vanne, on reprend cette consigne pour
+   * toute la zone (et on la renvoie à Gladys) au lieu de se battre avec lui.
    */
   maybeAdoptSetpoint(zone, v, prev, reportedSp) {
     if (v.reported[P.systemMode] === V.modeOff || this.isZoneOff(zone)) return;
     let adopt = false;
     if (zone.setpoint === null) adopt = true;
-    else if (prev !== undefined && !same(prev, reportedSp) && !same(reportedSp, zone.setpoint)) {
+    else if (
+      prev !== undefined &&
+      !same(prev, reportedSp) &&
+      !same(reportedSp, normalizeSetpoint(zone.setpoint))
+    ) {
       const sent = v.sent[P.setpoint];
       const ours = sent && same(sent.value, reportedSp);
       adopt = !ours && (!sent || this.now() - sent.ts > ADOPT_GRACE_MS);
@@ -218,80 +333,92 @@ export class Controller {
   // ---------------------------------------------------------------- commandes Gladys
 
   handleCommand(ref, value) {
-    if (ref.kind === 'zone' && ref.key === 'setpoint') return this.setZoneSetpoint(ref.id, value);
+    if (ref.kind === 'zone') return this.setZoneValue(ref.id, ref.key, value);
     if (ref.kind === 'valve') return this.setValveSetting(ref.id, ref.key, value);
     throw new Error(`Fonctionnalité non pilotable : ${ref.kind}/${ref.key}`);
   }
 
-  setZoneSetpoint(zoneId, value) {
+  setZoneValue(zoneId, key, value) {
     const zone = this.zones.get(zoneId);
-    const sp = Number(value);
-    if (!zone || !Number.isFinite(sp))
-      throw new Error(`Consigne invalide pour ${zoneId} : ${value}`);
-    zone.setpoint = sp;
-    this.store.setZone(zone.id, { setpoint: sp });
-    this.cache.delete(`zone|${zone.id}|setpoint`);
-    this.emit('zone', zone.id, 'setpoint', sp);
-    this.log.info(
-      `Zone « ${zone.name} » : consigne ${this.isZoneOff(zone) ? 'ARRÊT' : `${sp} °C`}.`,
-    );
-    if (zone.mode === 'forcee') this.evaluateForced(zone);
-    else for (const v of this.zoneValves(zone)) this.reconcile(v);
-  }
-
-  setValveSetting(name, key, value) {
-    const v = this.valves.get(name);
-    if (!v) throw new Error(`Vanne inconnue : ${name}`);
+    if (!zone) throw new Error(`Zone inconnue : ${zoneId}`);
     const n = Number(value);
     let patch;
     switch (key) {
-      case 'pid':
-        patch = { pid: n === 1 || value === true };
+      case 'setpoint':
+        if (!Number.isFinite(n)) throw new Error(`Consigne invalide : ${value}`);
+        patch = { setpoint: n };
         break;
-      case 'accuracy': // reçu en dixièmes de degré (2 à 10)
-        if (!Number.isFinite(n)) throw new Error('Précision invalide');
-        patch = { accuracy: normalizeAccuracy(n / 10) };
+      case 'mode':
+        if (n !== MODE.OFF && n !== MODE.HEATING) throw new Error(`Mode invalide : ${value}`);
+        patch = { mode: n };
         break;
-      case 'opening':
-      case 'closing':
-        if (!Number.isFinite(n)) throw new Error('Pourcentage invalide');
-        patch = { [key]: Math.round(Math.min(100, Math.max(0, n))) };
+      case 'regulation':
+        if (!REGULATIONS.includes(String(value))) throw new Error(`Régulation inconnue : ${value}`);
+        patch = { regulation: String(value) };
         break;
+      case 'hysteresis': // reçue en dixièmes de degré
+        if (!Number.isFinite(n)) throw new Error(`Hystérésis invalide : ${value}`);
+        patch = { hysteresis: Math.min(2, Math.max(0.1, n / 10)) };
+        break;
+      case 'circuit': {
+        const c = String(value);
+        if (c !== NO_CIRCUIT && !this.outputs.has(c)) throw new Error(`Circuit inconnu : ${value}`);
+        patch = { circuit: c };
+        break;
+      }
       default:
         throw new Error(`Réglage inconnu : ${key}`);
     }
-    Object.assign(v.settings, patch);
-    this.store.setValve(name, patch);
-    for (const k of Object.keys(patch)) this.cache.delete(`valve|${name}|${k}`);
-    this.emitValveSettings(v);
-
-    const zone = this.zoneOf(v);
-    const pids = new Set(this.zoneValves(zone).map((x) => x.settings.pid));
-    if (zone.mode === 'injectee' && pids.size > 1) {
-      this.log.warn(
-        `Zone « ${zone.name} » : vannes en PID et en tout-ou-rien mélangées, elles risquent de se contrarier.`,
-      );
+    Object.assign(zone, patch);
+    if (patch.regulation) {
+      zone.forcedOn = false;
+      zone.fallback = false;
+      zone.injectedAt = 0;
     }
-    if (v.settings.pid && (key === 'opening' || key === 'closing' || key === 'accuracy')) {
+    this.store.setZone(zone.id, patch);
+    for (const k of ['setpoint', 'mode', 'regulation', 'hysteresis', 'circuit']) {
+      this.cache.delete(`zone|${zone.id}|${k}`);
+    }
+    this.emitZone(zone);
+    if (key === 'setpoint' || key === 'mode') {
       this.log.info(
-        `Vanne « ${name} » en PID : ce réglage sera appliqué quand le PID sera désactivé.`,
+        `Zone « ${zone.name} » : ${this.isZoneOff(zone) ? 'ARRÊT' : `consigne ${zone.setpoint ?? '?'} °C`}.`,
       );
+    } else {
+      this.log.info(`Zone « ${zone.name} » : ${key} = ${value}.`);
     }
-    this.reconcile(v);
+    if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);
+    else {
+      for (const v of this.zoneValves(zone)) this.reconcile(v);
+      this.inject(zone, false);
+    }
+    this.updateOutputs();
   }
 
-  emitValveSettings(v) {
-    this.emit('valve', v.name, 'pid', Boolean(v.settings.pid));
-    this.emit('valve', v.name, 'accuracy', Math.round(normalizeAccuracy(v.settings.accuracy) * 10));
-    this.emit('valve', v.name, 'opening', v.settings.opening);
-    this.emit('valve', v.name, 'closing', v.settings.closing);
+  setValveSetting(id, key, value) {
+    const v = this.valves.get(id);
+    if (!v) throw new Error(`Vanne inconnue : ${id}`);
+    if (key !== 'opening' && key !== 'closing') throw new Error(`Réglage inconnu : ${key}`);
+    const n = Number(value);
+    if (!Number.isFinite(n)) throw new Error('Pourcentage invalide');
+    const patch = { [key]: Math.round(Math.min(100, Math.max(0, n))) };
+    Object.assign(v.settings, patch);
+    this.store.setValve(id, patch);
+    this.cache.delete(`valve|${id}|${key}`);
+    this.emitValve(v);
+    if (this.zones.get(v.zoneId)?.regulation === REGULATION.TRV_PID) {
+      this.log.info(`Vanne « ${v.name} » en PID : ${key} sera appliqué hors PID.`);
+    }
+    this.reconcile(v);
   }
 
   // ---------------------------------------------------------------- régulation
 
   inject(zone, periodic) {
-    if (zone.temp === null || !this.isFresh(zone.tempAt)) return; // sonde muette : la vanne basculera seule sur sa sonde interne
-    const value = normalizeExternal(zone.temp);
+    if (zone.regulation === REGULATION.FORCED) return;
+    const temp = this.zoneTemp(zone);
+    if (temp === null) return; // sonde muette : la vanne basculera seule sur sa sonde interne
+    const value = normalizeExternal(temp);
     const elapsed = this.now() - zone.injectedAt;
     if (periodic && elapsed < this.cfg.timing.refreshMs) return;
     if (
@@ -299,59 +426,63 @@ export class Controller {
       zone.injected !== null &&
       same(value, zone.injected) &&
       elapsed < this.cfg.timing.refreshMs
-    )
+    ) {
       return;
+    }
     for (const v of this.zoneValves(zone)) this.out.mqtt(v.name, { [P.externalInput]: value });
     zone.injected = value;
     zone.injectedAt = this.now();
   }
 
   evaluateForced(zone) {
-    if (zone.mode !== 'forcee' || zone.setpoint === null) return;
-    // Au démarrage, les sondes n'ont pas encore parlé : on laisse les vannes en l'état
-    // pendant un délai de grâce au lieu de basculer tout de suite en repli.
+    if (zone.regulation !== REGULATION.FORCED) return;
+    const temp = this.zoneTemp(zone);
     const inGrace = this.now() - this.startedAt < this.cfg.timing.staleMs;
-    if (zone.temp === null && inGrace && !this.isZoneOff(zone)) return;
-    const stale = zone.temp === null || !this.isFresh(zone.tempAt);
-    if (stale && !this.isZoneOff(zone)) {
+    if (temp === null && inGrace && zone.sensorIds.length && !this.isZoneOff(zone)) return;
+    if (temp === null && !this.isZoneOff(zone)) {
       if (!zone.fallback) {
         this.log.warn(
-          `Zone « ${zone.name} » : sonde ${zone.sensor} muette, repli sur la régulation interne des vannes.`,
+          `Zone « ${zone.name} » : pas de sonde disponible, repli sur la régulation interne des vannes.`,
         );
         zone.fallback = true;
       }
     } else {
       if (zone.fallback)
-        this.log.info(
-          `Zone « ${zone.name} » : sonde de nouveau disponible, régulation forcée reprise.`,
-        );
+        this.log.info(`Zone « ${zone.name} » : sonde disponible, régulation forcée reprise.`);
       zone.fallback = false;
-      zone.forcedOn = this.isZoneOff(zone)
-        ? false
-        : forcedDecision({
-            heating: zone.forcedOn,
-            temp: zone.temp,
-            setpoint: zone.setpoint,
-            hysteresis: this.cfg.forced.hysteresis,
-          });
+      zone.forcedOn =
+        this.isZoneOff(zone) || zone.setpoint === null
+          ? false
+          : forcedDecision({
+              heating: zone.forcedOn,
+              temp,
+              setpoint: zone.setpoint,
+              hysteresis: zone.hysteresis,
+            });
     }
     for (const v of this.zoneValves(zone)) this.reconcile(v);
   }
 
-  /** Ce que chaque attribut de la vanne devrait valoir, compte tenu du mode et de la consigne. */
+  /** Ce que chaque attribut de la vanne devrait valoir, compte tenu de sa zone. */
   computeDesired(v) {
-    const zone = this.zoneOf(v);
-    const d = desiredSettings(zone.mode, v.settings);
-    if (zone.setpoint === null) return d; // consigne pas encore connue : on ne touche ni au mode ni à la consigne
+    const zone = this.zones.get(v.zoneId);
+    const hasSensor = zone.sensorIds.length > 0;
+    const d = desiredSettings(
+      zone.regulation,
+      zone.hysteresis,
+      v.settings,
+      hasSensor && !zone.fallback,
+    );
+    if (zone.setpoint === null && zone.mode === null) return d; // rien reçu de Gladys : on ne touche pas au chauffage
     if (this.isZoneOff(zone)) {
       d[P.systemMode] = V.modeOff; // hors-gel assuré par la vanne (frost_protection_temperature)
       return d;
     }
-    if (zone.mode === 'forcee' && zone.temp === null && !zone.fallback) return d; // démarrage : pas encore de mesure
-    if (zone.mode === 'injectee' || zone.fallback) {
-      if (zone.fallback) d[P.sensorSelect] = V.sensorLocal;
+    const forced = zone.regulation === REGULATION.FORCED;
+    if (forced && !zone.fallback && hasSensor && this.zoneTemp(zone) === null) return d; // démarrage
+    if (!forced || zone.fallback || !hasSensor) {
       d[P.systemMode] = V.modeHeat;
-      d[P.setpoint] = normalizeSetpoint(zone.setpoint);
+      if (zone.setpoint !== null) d[P.setpoint] = normalizeSetpoint(zone.setpoint);
       return d;
     }
     if (zone.forcedOn) {
@@ -364,46 +495,39 @@ export class Controller {
   }
 
   /**
-   * Envoie à la vanne ce qui diffère de son état rapporté.
-   * Dès qu'une valeur voulue a changé (ou qu'un renvoi est dû), on renvoie
-   * l'ensemble des écarts en un seul message, pour garder la vanne cohérente.
+   * Envoie à la vanne ce qui diffère de son état rapporté. Dès qu'une valeur
+   * voulue a changé (ou qu'un renvoi est dû), tous les écarts partent ensemble.
    */
   reconcile(v) {
     const desired = this.computeDesired(v);
-    const mismatched = {};
+    const payload = {};
     let due = false;
     for (const [prop, value] of Object.entries(desired)) {
       if (isApplied(prop, value, v.reported[prop])) continue;
-      mismatched[prop] = value;
+      payload[prop] = value;
       const s = v.sent[prop];
       if (!s || !same(s.value, value) || this.now() - s.ts >= RESEND_MS) due = true;
     }
     if (!due) return;
-    const payload = mismatched;
-    const keys = Object.keys(payload);
-    if (!keys.length) return;
     this.out.mqtt(v.name, payload);
-    for (const k of keys) v.sent[k] = { value: payload[k], ts: this.now() };
+    for (const k of Object.keys(payload)) v.sent[k] = { value: payload[k], ts: this.now() };
   }
 
-  // ---------------------------------------------------------------- chaudière
+  // ---------------------------------------------------------------- chaudière (circuits)
 
-  updateZoneHeating(zone) {
-    const on = this.zoneValves(zone).some((v) => v.heating && this.isFresh(v.lastSeen));
-    this.emit('zone', zone.id, 'heating', on);
-  }
-
-  updateBoiler() {
-    const on = boilerDemand([...this.valves.values()], this.now(), this.cfg.timing.staleMs);
-    if (on !== this.boiler.on) this.log.info(`Demande chaudière : ${on ? 'ON' : 'OFF'}.`);
-    this.boiler.on = on;
-    this.emit('boiler', 'main', 'demand', on);
-    const relay = this.cfg.boilerRelay;
-    if (!relay) return;
-    if (this.boiler.sent !== on || this.now() - this.boiler.sentAt >= RELAY_RESEND_MS) {
-      this.out.mqtt(relay, { state: on ? 'ON' : 'OFF' });
-      this.boiler.sent = on;
-      this.boiler.sentAt = this.now();
+  updateOutputs() {
+    for (const o of this.outputs.values()) {
+      const on = [...this.zones.values()]
+        .filter((z) => this.zoneCircuit(z) === o.id)
+        .some((z) => this.zoneValves(z).some((v) => v.heating && this.isFresh(v.lastSeen)));
+      if (on !== o.on) this.log.info(`Circuit « ${o.label} » : demande ${on ? 'ON' : 'OFF'}.`);
+      o.on = on;
+      this.emit('output', o.id, 'demand', on);
+      if (o.sent !== on || this.now() - o.sentAt >= RELAY_RESEND_MS) {
+        this.out.mqtt(o.name, { [o.property]: on ? o.valueOn : o.valueOff });
+        o.sent = on;
+        o.sentAt = this.now();
+      }
     }
   }
 
@@ -412,8 +536,8 @@ export class Controller {
   tick() {
     const now = this.now();
     for (const zone of this.zones.values()) {
-      if (zone.mode === 'injectee') this.inject(zone, true);
-      else this.evaluateForced(zone);
+      if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);
+      else this.inject(zone, true);
     }
     for (const v of this.valves.values()) {
       if (
@@ -430,10 +554,10 @@ export class Controller {
         );
         v.staleLogged = true;
       }
-      this.emit('valve', v.name, 'heating', v.heating && this.isFresh(v.lastSeen));
       this.reconcile(v);
     }
-    for (const zone of this.zones.values()) this.updateZoneHeating(zone);
-    this.updateBoiler();
+    for (const zone of this.zones.values()) this.emitZone(zone);
+    for (const v of this.valves.values()) this.emitValve(v);
+    this.updateOutputs();
   }
 }

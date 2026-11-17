@@ -1,23 +1,57 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDevices } from '../src/devices.js';
-import { normalizeConfig } from '../src/config.js';
 
-test('appareils : un thermostat par zone, un appareil par vanne, la chaudière ; index des fonctionnalités', () => {
-  const cfg = normalizeConfig({ mqtt_url: 'mqtt://x', zones: 'Salon : TS > V1, V2' });
-  const ids = (type, id) => ({
-    device: `tse:${type}:${id}`,
-    feature: (k) => `tse:${type}:${id}:${k}`,
-  });
-  const { devices, index, featureId } = buildDevices(cfg, ids);
+const ids = (type, id) => ({
+  device: `tse:${type}:${id}`,
+  feature: (k) => `tse:${type}:${id}:${k}`,
+});
+const catalog = {
+  valves: [{ ieee: 'v1', name: 'TRV_NICO' }],
+  sensors: [{ ieee: 's1', name: 'TU_NICO', humidity: true }],
+  outputs: [{ id: 'o1-l1', name: 'CTRL', label: 'CTRL – voie 1', property: 'state_l1' }],
+};
+const topology = {
+  zones: [{ id: 'r1', name: 'Chambre Nico', valves: [{ ieee: 'v1' }], sensors: [{ ieee: 's1' }] }],
+  outputs: catalog.outputs,
+};
+
+test('appareils proposés : vanne, sonde, sortie, thermostat de zone', () => {
+  const { devices } = buildDevices(catalog, topology, ids);
   assert.deepEqual(
     devices.map((d) => d.name),
-    ['Thermostat Salon', 'Vanne V1', 'Vanne V2', 'Demande chaudière'],
+    ['Vanne TRV_NICO', 'Sonde TU_NICO', 'Sortie CTRL – voie 1', 'Thermostat Chambre Nico'],
   );
-  assert.deepEqual(index.get('tse:valve:V2:opening'), { kind: 'valve', id: 'V2', key: 'opening' });
-  assert.equal(featureId('zone', 'salon', 'setpoint'), 'tse:zone:salon:setpoint');
-  const sp = devices[0].features.find((f) => f.external_id.endsWith(':setpoint'));
-  assert.equal(sp.category, 'thermostat');
-  assert.equal(sp.type, 'target-temperature');
-  assert.equal(sp.read_only, false);
+  for (const d of devices) {
+    for (const f of d.features) {
+      for (const k of ['name', 'min', 'max', 'read_only', 'has_feedback']) {
+        assert.notEqual(f[k], undefined, `${d.name} / ${f.name} : ${k} manquant`);
+      }
+    }
+  }
+});
+
+test('thermostat de zone : consigne, mode 0/1, état de fonctionnement, listes de choix', () => {
+  const { devices, index, featureId } = buildDevices(catalog, topology, ids);
+  const zone = devices.find((d) => d.name === 'Thermostat Chambre Nico');
+  const f = Object.fromEntries(zone.features.map((x) => [x.external_id.split(':').pop(), x]));
+  assert.equal(f.setpoint.type, 'target-temperature');
+  assert.deepEqual(
+    [f.mode.category, f.mode.type, f.mode.min, f.mode.max],
+    ['thermostat', 'mode', 0, 1],
+  );
+  assert.equal(f.operating.type, 'operating-state');
+  assert.deepEqual(
+    f.circuit.supported_options.map((o) => o.value),
+    ['none', 'o1-l1'],
+  );
+  assert.equal(f.regulation.supported_options.length, 3);
+  assert.deepEqual(index.get('tse:zone:room-r1:mode'), { kind: 'zone', id: 'r1', key: 'mode' });
+  assert.equal(featureId('valve', 'v1', 'opening'), 'tse:valve:v1:opening');
+});
+
+test('aucun réglage de vanne ne ressemble à un interrupteur de chauffage', () => {
+  const { devices } = buildDevices(catalog, topology, ids);
+  const valve = devices.find((d) => d.name === 'Vanne TRV_NICO');
+  assert.ok(!valve.features.some((x) => x.type === 'binary' && !x.read_only));
 });

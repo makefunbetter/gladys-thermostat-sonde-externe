@@ -33,12 +33,15 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK + MQTT wiring only: handlers registered before connect()
+index.js                          entry point: real SDK, shutdown, connect()
+src/app.js                        wiring SDK + MQTT + controller (tested with the SDK's fake Gladys)
+src/z2m.js                        Zigbee2MQTT catalog (bridge/devices): valves, sensors, relay outputs
+src/topology.js                   zones from the Gladys rooms of the created devices
 src/controller.js                 all the logic, no I/O: injection, Off, forced mode, boiler demand
 src/regulation.js                 pure decisions (hysteresis, boiler demand)
 src/profiles/sonoff-trvzb.js      everything specific to the Sonoff TRVZB (attributes, values, limits)
-src/devices.js                    devices published to Gladys (zone thermostat, valve, boiler)
-src/config.js                     DEFAULTS (mirrors the manifest defaults) + zone parsing
+src/devices.js                    devices offered in Discovery (valve, sensor, output, room thermostat)
+src/config.js                     DEFAULTS (mirrors the manifest defaults)
 src/mqtt-client.js                minimal MQTT 3.1.1 client (no dependency)
 src/store.js                      state persisted in /data (setpoints, valve settings)
 gladys-assistant-integration.json manifest: name, config_schema, image...

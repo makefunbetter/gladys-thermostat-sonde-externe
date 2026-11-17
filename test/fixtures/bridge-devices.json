@@ -1,0 +1,836 @@
+[
+  {
+    "disabled": false,
+    "endpoints": {
+      "1": {
+        "bindings": [],
+        "clusters": {
+          "input": [
+            "genBasic",
+            "genIdentify",
+            "genOnOff",
+            "genLevelCtrl",
+            "genTime",
+            "genOta",
+            "lightingColorCtrl"
+          ],
+          "output": [
+            "genBasic",
+            "genIdentify",
+            "genGroups",
+            "genScenes",
+            "genOnOff",
+            "genLevelCtrl",
+            "genPollCtrl",
+            "lightingColorCtrl",
+            "msIlluminanceMeasurement",
+            "msTemperatureMeasurement",
+            "msRelativeHumidity",
+            "msOccupancySensing",
+            "ssIasZone",
+            "seMetering",
+            "seMeterIdentification",
+            "haApplianceStatistics",
+            "haElectricalMeasurement",
+            "touchlink"
+          ]
+        },
+        "configured_reportings": [],
+        "scenes": []
+      },
+      "242": {
+        "bindings": [],
+        "clusters": { "input": ["greenPower"], "output": ["greenPower"] },
+        "configured_reportings": [],
+        "scenes": []
+      }
+    },
+    "friendly_name": "Coordinator",
+    "ieee_address": "0x9035eafffeb6098b",
+    "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
+    "interviewing": false,
+    "network_address": 0,
+    "supported": true,
+    "type": "Coordinator"
+  },
+  {
+    "date_code": "20250116",
+    "definition": {
+      "description": "Temperature and humidity sensor with screen",
+      "exposes": [
+        {
+          "access": 5,
+          "category": "diagnostic",
+          "description": "Remaining battery in %",
+          "label": "Battery",
+          "name": "battery",
+          "property": "battery",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 100,
+          "value_min": 0
+        },
+        {
+          "access": 5,
+          "description": "Measured temperature value",
+          "label": "Temperature",
+          "name": "temperature",
+          "property": "temperature",
+          "type": "numeric",
+          "unit": "°C"
+        },
+        {
+          "access": 5,
+          "description": "Measured relative humidity",
+          "label": "Humidity",
+          "name": "humidity",
+          "property": "humidity",
+          "type": "numeric",
+          "unit": "%"
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Minimum temperature that is considered comfortable. The device will display ❄️ when the temperature is lower than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+          "label": "Comfort temperature min",
+          "name": "comfort_temperature_min",
+          "property": "comfort_temperature_min",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": 60,
+          "value_min": -10,
+          "value_step": 0.1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Maximum temperature that is considered comfortable. The device will display 🔥 when the temperature is higher than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+          "label": "Comfort temperature max",
+          "name": "comfort_temperature_max",
+          "property": "comfort_temperature_max",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": 60,
+          "value_min": -10,
+          "value_step": 0.1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Minimum relative humidity that is considered comfortable. The device will display ☀️ when the humidity is lower than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+          "label": "Comfort humidity min",
+          "name": "comfort_humidity_min",
+          "property": "comfort_humidity_min",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 95,
+          "value_min": 5,
+          "value_step": 0.1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Maximum relative humidity that is considered comfortable. The device will display 💧 when the humidity is higher than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+          "label": "Comfort humidity max",
+          "name": "comfort_humidity_max",
+          "property": "comfort_humidity_max",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 95,
+          "value_min": 5,
+          "value_step": 0.1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "The unit of the temperature displayed on the device screen. Note: wake up the device by pressing the button on the back before changing this value.",
+          "label": "Temperature units",
+          "name": "temperature_units",
+          "property": "temperature_units",
+          "type": "enum",
+          "values": ["celsius", "fahrenheit"]
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Offset to add/subtract to the reported temperature",
+          "label": "Temperature calibration",
+          "name": "temperature_calibration",
+          "property": "temperature_calibration",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": 50,
+          "value_min": -50,
+          "value_step": 0.1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Offset to add/subtract to the reported relative humidity",
+          "label": "Humidity calibration",
+          "name": "humidity_calibration",
+          "property": "humidity_calibration",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 50,
+          "value_min": -50,
+          "value_step": 0.1
+        },
+        {
+          "access": 1,
+          "category": "diagnostic",
+          "description": "Link quality (signal strength)",
+          "label": "Linkquality",
+          "name": "linkquality",
+          "property": "linkquality",
+          "type": "numeric",
+          "unit": "lqi",
+          "value_max": 255,
+          "value_min": 0
+        }
+      ],
+      "model": "SNZB-02D",
+      "options": [
+        {
+          "access": 2,
+          "description": "Calibrates the temperature value (absolute offset), takes into effect on next report of device.",
+          "label": "Temperature calibration",
+          "name": "temperature_calibration",
+          "property": "temperature_calibration",
+          "type": "numeric",
+          "value_step": 0.1
+        },
+        {
+          "access": 2,
+          "description": "Number of digits after decimal point for temperature, takes into effect on next report of device. This option can only decrease the precision, not increase it.",
+          "label": "Temperature precision",
+          "name": "temperature_precision",
+          "property": "temperature_precision",
+          "type": "numeric",
+          "value_max": 3,
+          "value_min": 0
+        },
+        {
+          "access": 2,
+          "description": "Calibrates the humidity value (absolute offset), takes into effect on next report of device.",
+          "label": "Humidity calibration",
+          "name": "humidity_calibration",
+          "property": "humidity_calibration",
+          "type": "numeric",
+          "value_step": 0.1
+        },
+        {
+          "access": 2,
+          "description": "Number of digits after decimal point for humidity, takes into effect on next report of device. This option can only decrease the precision, not increase it.",
+          "label": "Humidity precision",
+          "name": "humidity_precision",
+          "property": "humidity_precision",
+          "type": "numeric",
+          "value_max": 3,
+          "value_min": 0
+        }
+      ],
+      "source": "native",
+      "supports_ota": true,
+      "vendor": "SONOFF",
+      "version": "0.0.0"
+    },
+    "disabled": false,
+    "endpoints": {
+      "1": {
+        "bindings": [
+          {
+            "cluster": "genPollCtrl",
+            "target": { "endpoint": 1, "ieee_address": "0x9035eafffeb6098b", "type": "endpoint" }
+          },
+          {
+            "cluster": "genPowerCfg",
+            "target": { "endpoint": 1, "ieee_address": "0x9035eafffeb6098b", "type": "endpoint" }
+          },
+          {
+            "cluster": "msTemperatureMeasurement",
+            "target": { "endpoint": 1, "ieee_address": "0x9035eafffeb6098b", "type": "endpoint" }
+          },
+          {
+            "cluster": "msRelativeHumidity",
+            "target": { "endpoint": 1, "ieee_address": "0x9035eafffeb6098b", "type": "endpoint" }
+          }
+        ],
+        "clusters": {
+          "input": [
+            "genBasic",
+            "genPowerCfg",
+            "genIdentify",
+            "genPollCtrl",
+            "msTemperatureMeasurement",
+            "msRelativeHumidity",
+            "manuSpecificAmazonWWAH",
+            "customSonoffSnzb02d"
+          ],
+          "output": ["genOta"]
+        },
+        "configured_reportings": [
+          {
+            "attribute": "batteryPercentageRemaining",
+            "cluster": "genPowerCfg",
+            "maximum_report_interval": 65000,
+            "minimum_report_interval": 3600,
+            "reportable_change": 10
+          },
+          {
+            "attribute": "measuredValue",
+            "cluster": "msTemperatureMeasurement",
+            "maximum_report_interval": 3600,
+            "minimum_report_interval": 10,
+            "reportable_change": 100
+          },
+          {
+            "attribute": "measuredValue",
+            "cluster": "msRelativeHumidity",
+            "maximum_report_interval": 3600,
+            "minimum_report_interval": 10,
+            "reportable_change": 100
+          }
+        ],
+        "scenes": []
+      }
+    },
+    "friendly_name": "TU_NICO",
+    "ieee_address": "0x0ceff6fffedfbd7e",
+    "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
+    "interviewing": false,
+    "manufacturer": "SONOFF",
+    "model_id": "SNZB-02D",
+    "network_address": 33758,
+    "power_source": "Battery",
+    "software_build_id": "2.3.0",
+    "supported": true,
+    "type": "EndDevice"
+  },
+  {
+    "date_code": "20251229",
+    "definition": {
+      "description": "Zigbee thermostatic radiator valve",
+      "exposes": [
+        {
+          "features": [
+            {
+              "access": 7,
+              "description": "Temperature setpoint",
+              "label": "Occupied heating setpoint",
+              "name": "occupied_heating_setpoint",
+              "property": "occupied_heating_setpoint",
+              "type": "numeric",
+              "unit": "°C",
+              "value_max": 35,
+              "value_min": 4,
+              "value_step": 0.5
+            },
+            {
+              "access": 5,
+              "description": "Current temperature measured on the device",
+              "label": "Local temperature",
+              "name": "local_temperature",
+              "property": "local_temperature",
+              "type": "numeric",
+              "unit": "°C"
+            },
+            {
+              "access": 7,
+              "description": "Offset to add/subtract to the local temperature",
+              "label": "Local temperature calibration",
+              "name": "local_temperature_calibration",
+              "property": "local_temperature_calibration",
+              "type": "numeric",
+              "unit": "°C",
+              "value_max": 12.7,
+              "value_min": -12.7,
+              "value_step": 0.2
+            },
+            {
+              "access": 7,
+              "description": "Mode of the thermostat",
+              "label": "System mode",
+              "name": "system_mode",
+              "property": "system_mode",
+              "type": "enum",
+              "values": ["off", "auto", "heat"]
+            },
+            {
+              "access": 5,
+              "description": "The current running state",
+              "label": "Running state",
+              "name": "running_state",
+              "property": "running_state",
+              "type": "enum",
+              "values": ["idle", "heat"]
+            }
+          ],
+          "type": "climate"
+        },
+        {
+          "access": 1,
+          "category": "diagnostic",
+          "description": "Remaining battery in %, can take up to 24 hours before reported",
+          "label": "Battery",
+          "name": "battery",
+          "property": "battery",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 100,
+          "value_min": 0
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "In timer mode, the temperature can be set to 4-35 ℃.",
+          "label": "Timer mode target temp",
+          "name": "timer_mode_target_temp",
+          "property": "timer_mode_target_temp",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": 35,
+          "value_min": 4,
+          "value_step": 0.5
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Boost Mode: Sets maximum TRV temperature for up to 180 minutes.Timer Mode: Customizes temperature and duration, up to 24 hours.",
+          "label": "Temporary mode duration",
+          "name": "temporary_mode_duration",
+          "property": "temporary_mode_duration",
+          "type": "numeric",
+          "unit": "minutes",
+          "value_max": 1440,
+          "value_min": 0,
+          "value_step": 1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Boost mode: Activates maximum TRV temperature for a user-defined duration, enabling rapid heating. Timer Mode: Allows customization of temperature and duration for precise heating control.After the set duration, the system will return to its previous normal mode and temperature.",
+          "label": "Temporary mode ",
+          "name": "temporary_mode_select",
+          "property": "temporary_mode_select",
+          "type": "enum",
+          "values": ["boost", "timer"]
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Enables/disables physical input on the device",
+          "label": "Child lock",
+          "name": "child_lock",
+          "property": "child_lock",
+          "type": "binary",
+          "value_off": "UNLOCK",
+          "value_on": "LOCK"
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Automatically turns off the radiator when local temperature drops by more than 1.5°C in 4.5 minutes.",
+          "label": "Open window",
+          "name": "open_window",
+          "property": "open_window",
+          "type": "binary",
+          "value_off": "OFF",
+          "value_on": "ON"
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Minimum temperature at which to automatically turn on the radiator, if system mode is off, to prevent pipes freezing.",
+          "label": "Frost protection temperature",
+          "name": "frost_protection_temperature",
+          "property": "frost_protection_temperature",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": 35,
+          "value_min": 4,
+          "value_step": 0.5
+        },
+        {
+          "access": 7,
+          "description": "Select the temperature source used for control.local_temperature: Uses the built-in sensor.remote_temperature: Uses the external temperature sensor.remote_source_offline: The external sensor is offline, so the device automatically uses the built-in sensor.When the external sensor reconnects, the device reports 0x03 and switches back to the external temperature sensor.",
+          "label": "Temperature sensor",
+          "name": "temperature_sensor_select",
+          "property": "temperature_sensor_select",
+          "type": "enum",
+          "values": ["local_temperature", "remote_temperature", "remote_source_offline"]
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "The value of an external temperature sensor. Note: synchronisation of this value with the external temperature sensor needs to happen outside of Zigbee2MQTT.",
+          "label": "External temperature",
+          "name": "external_temperature_input",
+          "property": "external_temperature_input",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": 99.9,
+          "value_min": 0,
+          "value_step": 0.1
+        },
+        {
+          "access": 5,
+          "category": "diagnostic",
+          "description": "Number of steps used for calibration (no-load steps)",
+          "label": "Idle steps",
+          "name": "idle_steps",
+          "property": "idle_steps",
+          "type": "numeric"
+        },
+        {
+          "access": 5,
+          "category": "diagnostic",
+          "description": "Number of steps it takes to close the valve",
+          "label": "Closing steps",
+          "name": "closing_steps",
+          "property": "closing_steps",
+          "type": "numeric"
+        },
+        {
+          "access": 5,
+          "category": "diagnostic",
+          "description": "Valve opening limit voltage",
+          "label": "Valve opening limit voltage",
+          "name": "valve_opening_limit_voltage",
+          "property": "valve_opening_limit_voltage",
+          "type": "numeric",
+          "unit": "mV"
+        },
+        {
+          "access": 5,
+          "category": "diagnostic",
+          "description": "Valve closing limit voltage",
+          "label": "Valve closing limit voltage",
+          "name": "valve_closing_limit_voltage",
+          "property": "valve_closing_limit_voltage",
+          "type": "numeric",
+          "unit": "mV"
+        },
+        {
+          "access": 5,
+          "category": "diagnostic",
+          "description": "Valve motor running voltage",
+          "label": "Valve motor running voltage",
+          "name": "valve_motor_running_voltage",
+          "property": "valve_motor_running_voltage",
+          "type": "numeric",
+          "unit": "mV"
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Valve open position (percentage) control. If the opening degree is set to 100%, the valve is fully open when it is opened. If the opening degree is set to 0%, the valve is fully closed when it is opened, and the default value is 100%. Note: only version v1.1.4 or higher is supported.",
+          "label": "Valve opening degree",
+          "name": "valve_opening_degree",
+          "property": "valve_opening_degree",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 100,
+          "value_min": 0,
+          "value_step": 1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Valve closed position (percentage) control. If the closing degree is set to 100%, the valve is fully closed when it is closed. If the closing degree is set to 0%, the valve is fully opened when it is closed, and the default value is 100%. Note: Only version v1.1.4 or higher is supported.",
+          "label": "Valve closing degree",
+          "name": "valve_closing_degree",
+          "property": "valve_closing_degree",
+          "type": "numeric",
+          "unit": "%",
+          "value_max": 100,
+          "value_min": 0,
+          "value_step": 1
+        },
+        {
+          "access": 7,
+          "category": "config",
+          "description": "Temperature control accuracy. The range is -0.2 ~ -1°C, with an interval of 0.2, and the default is -1. If the temperature control accuracy is selected as -1°C (default value) and the target temperature is 26 degrees, then TRVZB will close the valve when the room temperature reaches 26 degrees and open the valve at 25 degrees. If -0.4°C is chosen as the temperature control accuracy, then the valve will close when the room temperature reaches 26 degrees and open at 25.6 degrees.Note: Only version v1.3.0 or higher is supported.",
+          "label": "Temperature accuracy",
+          "name": "temperature_accuracy",
+          "property": "temperature_accuracy",
+          "type": "numeric",
+          "unit": "°C",
+          "value_max": -0.2,
+          "value_min": -1,
+          "value_step": 0.2
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule sunday",
+          "name": "weekly_schedule_sunday",
+          "property": "weekly_schedule_sunday",
+          "type": "text"
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule monday",
+          "name": "weekly_schedule_monday",
+          "property": "weekly_schedule_monday",
+          "type": "text"
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule tuesday",
+          "name": "weekly_schedule_tuesday",
+          "property": "weekly_schedule_tuesday",
+          "type": "text"
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule wednesday",
+          "name": "weekly_schedule_wednesday",
+          "property": "weekly_schedule_wednesday",
+          "type": "text"
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule thursday",
+          "name": "weekly_schedule_thursday",
+          "property": "weekly_schedule_thursday",
+          "type": "text"
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule friday",
+          "name": "weekly_schedule_friday",
+          "property": "weekly_schedule_friday",
+          "type": "text"
+        },
+        {
+          "access": 3,
+          "category": "config",
+          "description": "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.",
+          "label": "Weekly schedule saturday",
+          "name": "weekly_schedule_saturday",
+          "property": "weekly_schedule_saturday",
+          "type": "text"
+        },
+        {
+          "access": 7,
+          "description": "Enable adaptive valve control using a PID algorithm. When enabled, \"Valve Opening Percentage\" and \"Temperature Accuracy\" are unavailable.",
+          "label": "Smart temperature control",
+          "name": "smart_temperature_control",
+          "property": "smart_temperature_control",
+          "type": "binary",
+          "value_off": false,
+          "value_on": true
+        },
+        {
+          "access": 1,
+          "category": "diagnostic",
+          "description": "Link quality (signal strength)",
+          "label": "Linkquality",
+          "name": "linkquality",
+          "property": "linkquality",
+          "type": "numeric",
+          "unit": "lqi",
+          "value_max": 255,
+          "value_min": 0
+        }
+      ],
+      "model": "TRVZB",
+      "options": [
+        {
+          "access": 2,
+          "description": "Controls the temperature unit of the thermostat (default celsius).",
+          "label": "Thermostat unit",
+          "name": "thermostat_unit",
+          "property": "thermostat_unit",
+          "type": "enum",
+          "values": ["celsius", "fahrenheit"]
+        }
+      ],
+      "source": "native",
+      "supports_ota": true,
+      "vendor": "SONOFF",
+      "version": "0.0.0"
+    },
+    "disabled": false,
+    "endpoints": {
+      "1": {
+        "bindings": [
+          {
+            "cluster": "genPollCtrl",
+            "target": { "endpoint": 1, "ieee_address": "0x9035eafffeb6098b", "type": "endpoint" }
+          },
+          {
+            "cluster": "hvacThermostat",
+            "target": { "endpoint": 1, "ieee_address": "0x9035eafffeb6098b", "type": "endpoint" }
+          }
+        ],
+        "clusters": {
+          "input": [
+            "genBasic",
+            "genPowerCfg",
+            "genIdentify",
+            "genOnOff",
+            "genPollCtrl",
+            "hvacThermostat",
+            "manuSpecificAmazonWWAH",
+            "customSonoffTrvzb"
+          ],
+          "output": ["genTime", "genOta"]
+        },
+        "configured_reportings": [
+          {
+            "attribute": "localTemp",
+            "cluster": "hvacThermostat",
+            "maximum_report_interval": 3600,
+            "minimum_report_interval": 0,
+            "reportable_change": 10
+          },
+          {
+            "attribute": "occupiedHeatingSetpoint",
+            "cluster": "hvacThermostat",
+            "maximum_report_interval": 3600,
+            "minimum_report_interval": 0,
+            "reportable_change": 10
+          },
+          {
+            "attribute": "systemMode",
+            "cluster": "hvacThermostat",
+            "maximum_report_interval": 3600,
+            "minimum_report_interval": 10,
+            "reportable_change": null
+          }
+        ],
+        "scenes": []
+      }
+    },
+    "friendly_name": "TRV_NICO",
+    "ieee_address": "0x0ceff6fffedcb689",
+    "interview_completed": true,
+    "interview_state": "SUCCESSFUL",
+    "interviewing": false,
+    "manufacturer": "SONOFF",
+    "model_id": "TRVZB",
+    "network_address": 33750,
+    "power_source": "Battery",
+    "software_build_id": "1.4.4",
+    "supported": true,
+    "type": "EndDevice"
+  },
+  {
+    "friendly_name": "CTRL_CIRCULATEUR",
+    "ieee_address": "0x54ef441000b0bd02",
+    "type": "Router",
+    "supported": true,
+    "definition": {
+      "model": "LLKZMK12LM",
+      "vendor": "Aqara",
+      "description": "Dual relay module T2",
+      "exposes": [
+        {
+          "type": "switch",
+          "endpoint": "l1",
+          "features": [
+            {
+              "access": 7,
+              "name": "state",
+              "property": "state_l1",
+              "type": "binary",
+              "value_on": "ON",
+              "value_off": "OFF",
+              "endpoint": "l1"
+            }
+          ]
+        },
+        {
+          "type": "switch",
+          "endpoint": "l2",
+          "features": [
+            {
+              "access": 7,
+              "name": "state",
+              "property": "state_l2",
+              "type": "binary",
+              "value_on": "ON",
+              "value_off": "OFF",
+              "endpoint": "l2"
+            }
+          ]
+        },
+        { "access": 5, "name": "power", "property": "power", "type": "numeric", "unit": "W" },
+        {
+          "access": 1,
+          "name": "device_temperature",
+          "property": "device_temperature",
+          "type": "numeric",
+          "unit": "°C"
+        }
+      ]
+    }
+  },
+  {
+    "friendly_name": "PRISE_BUREAU",
+    "ieee_address": "0xa4c1380000000001",
+    "type": "Router",
+    "supported": true,
+    "definition": {
+      "model": "TS011F",
+      "vendor": "Tuya",
+      "description": "Smart plug",
+      "exposes": [
+        {
+          "type": "switch",
+          "features": [
+            {
+              "access": 7,
+              "name": "state",
+              "property": "state",
+              "type": "binary",
+              "value_on": "ON",
+              "value_off": "OFF"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "friendly_name": "AMPOULE_SALON",
+    "ieee_address": "0x0017880100000002",
+    "type": "Router",
+    "supported": true,
+    "definition": {
+      "model": "9290012573A",
+      "vendor": "Philips",
+      "description": "Hue bulb",
+      "exposes": [
+        {
+          "type": "light",
+          "features": [
+            {
+              "access": 7,
+              "name": "state",
+              "property": "state",
+              "type": "binary",
+              "value_on": "ON",
+              "value_off": "OFF"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

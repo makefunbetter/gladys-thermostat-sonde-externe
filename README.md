@@ -7,7 +7,9 @@ External integration for [Gladys Assistant](https://gladysassistant.com) that re
 - forced setpoint mode (`forcee`), like Better Thermostat's "target temperature";
 - Gladys Off puts the valves in `off` (frost protection handled by the valve);
 - boiler demand driving a relay (circulator / boiler contact);
-- per-valve settings from Gladys: PID, accuracy, max opening, closing.
+- per-valve settings from Gladys: max opening, closing;
+- nothing to type: devices found in Zigbee2MQTT, zones from the Gladys rooms;
+- several boiler circuits, multi-channel relays included.
 
 User documentation: [docs/fr.md](docs/fr.md) · [docs/en.md](docs/en.md).
 
@@ -40,7 +42,7 @@ npm run format:check   # Prettier
 ```bash
 git clone https://github.com/makefunbetter/gladys-thermostat-sonde-externe.git
 cd gladys-thermostat-sonde-externe
-sudo docker build -t gladys-tse:dev .
+sudo docker build --label "io.gladysassistant.manifest=$(cat gladys-assistant-integration.json)" -t gladys-tse:dev .
 ```
 
 Then in Gladys: integrations catalog → **Developer mode: install from a Docker image** →

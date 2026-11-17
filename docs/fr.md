@@ -1,64 +1,74 @@
 # Thermostat Sonde Externe
 
-Régulez vos vannes thermostatiques **Sonoff TRVZB** sur la **vraie température de la pièce**, et non sur le capteur de la tête, faussé par la chaleur du radiateur. L'intégration garde l'interface, le planning et les modes du widget Climat de Gladys. Elle ajoute :
+**Compatible avec le thermostat de Gladys** (widget Climat, plannings, modes et dérogations).
 
-- **Sonde de pièce transmise à la vanne** (mode `injectee`) : la vanne régule elle-même, en tout-ou-rien ou en PID, avec la température de votre sonde.
-- **Mode consigne forcée** (mode `forcee`) : l'intégration régule avec votre sonde et sa propre hystérésis, et ouvre ou ferme la vanne, comme le mode « target temperature » de Better Thermostat.
-- **Arrêt hors-gel** : l'Arrêt du widget Climat met la vanne en `off`, et c'est sa protection hors-gel (`frost_protection_temperature`) qui s'applique.
-- **Demande chaudière** : un relais (circulateur, contact de chaudière) passe à ON dès qu'une vanne chauffe, et à OFF dès que plus aucune ne chauffe.
-- **Réglages par vanne depuis Gladys** : PID, précision, ouverture et fermeture, sans passer par Zigbee2MQTT.
+Régulez vos vannes thermostatiques **Sonoff TRVZB** sur la **vraie température de la pièce**, et non sur le capteur de la tête, faussé par la chaleur du radiateur. Rien à saisir : les vannes, sondes et relais sont trouvés dans Zigbee2MQTT, et les zones de chauffage suivent vos pièces Gladys.
 
-Vannes supportées : **Sonoff TRVZB** (firmware 1.3.0 ou plus pour la précision, 1.4 ou plus pour le PID).
+- **Un thermostat par pièce**, avec une ou plusieurs vannes et une ou plusieurs sondes (moyenne).
+- **Trois régulations au choix** pour chaque pièce : la vanne régule en tout-ou-rien ou en PID avec la température de la pièce, ou Gladys régule et ouvre/ferme la vanne (« consigne forcée », comme Better Thermostat).
+- **Vrai Arrêt** : la vanne passe en `off` et sa protection hors-gel s'applique.
+- **Demande chaudière** : un relais (circulateur, contact de chaudière) passe à ON dès qu'une vanne de son circuit chauffe. **Plusieurs circuits** possibles (par exemple salle de bain et chambres), modules multi-voies compris.
+
+Vannes supportées : **Sonoff TRVZB** (firmware 1.3.0 ou plus pour l'hystérésis, 1.4 ou plus pour le PID).
 
 ## 1. Préparer Zigbee2MQTT
 
-Dans l'interface Zigbee2MQTT, onglet **Reporting** de chaque appareil (réveillez l'appareil par un appui sur son bouton avant d'appliquer) :
+Dans l'interface Zigbee2MQTT, onglet **Reporting** de chaque appareil (réveillez-le par un appui sur son bouton avant d'appliquer) :
 
-- **Vanne** : ajoutez `hvacThermostat` / `runningState`, min `0`, max `3600`, changement `0`. Sans ce reporting, la vanne ne signale pas d'elle-même quand elle chauffe (l'intégration l'interroge quand même toutes les 5 min).
-- **Sonde** (ex. SNZB-02D) : réglez `msTemperatureMeasurement` / `measuredValue` à min `30`, max `900`, changement `10` (soit 0,1 °C). Par défaut, beaucoup de sondes ne signalent qu'un changement de 1 °C, trop grossier pour réguler.
+- **Vanne** : ajoutez `hvacThermostat` / `runningState`, min `0`, max `3600`, changement `0`, pour qu'elle signale d'elle-même quand elle chauffe (l'intégration l'interroge aussi toutes les 5 min).
+- **Sonde** (ex. SNZB-02D) : réglez `msTemperatureMeasurement` / `measuredValue` à min `30`, max `900`, changement `10` (0,1 °C). Par défaut, beaucoup de sondes ne signalent qu'un changement de 1 °C, trop grossier pour réguler.
 
-Dans **Réglages** de la vanne, mettez `frost_protection_temperature` à 7 °C : c'est la température maintenue quand la pièce est à l'Arrêt.
+Dans **Réglages** de chaque vanne, mettez `frost_protection_temperature` à 7 °C : c'est la température maintenue quand la pièce est à l'Arrêt.
 
 ## 2. Configurer l'intégration
 
-**Broker** : recopiez l'URL, l'utilisateur et le mot de passe depuis l'intégration Zigbee2MQTT de Gladys (bloc « Connexion d'outils externes »), en remplaçant `localhost` par l'IP de la machine Gladys, par exemple `mqtt://192.168.1.10:1884`.
+Recopiez l'URL, l'utilisateur et le mot de passe du broker depuis l'intégration Zigbee2MQTT de Gladys (bloc « Connexion d'outils externes »), en remplaçant `localhost` par l'IP de la machine Gladys, par exemple `mqtt://192.168.1.10:1884`. Choisissez la régulation et l'hystérésis par défaut des nouvelles pièces.
 
-**Zones** : une par ligne, ou séparées par `;`, avec les friendly names Zigbee2MQTT :
+Au démarrage, l'onglet **Journaux** liste les vannes, sondes et sorties trouvées dans Zigbee2MQTT.
 
-```
-Chambre : TU_CHAMBRE > TRV_CHAMBRE : injectee
-Salon   : TU_SALON > TRV_SALON_1, TRV_SALON_2 : injectee
-Bureau  : TU_BUREAU > TRV_BUREAU : forcee
-```
+## 3. Ajouter les appareils dans leur pièce
 
-**Relais chaudière** (facultatif) : friendly name d'un relais Zigbee2MQTT qui accepte `{"state":"ON"}` et `{"state":"OFF"}`.
+Onglet **Découverte** de l'intégration :
 
-## 3. Créer les appareils et les zones Climat
+1. **Vannes** (« Vanne … ») et **sondes** (« Sonde … ») : ajoutez-les en choisissant **leur pièce**. Deux vannes et une sonde dans le salon forment une seule zone.
+2. **Sortie** du relais qui commande la chaudière ou le circulateur (par exemple « Sortie CTRL_CIRCULATEUR – voie 1 ») : ajoutez-la, dans la pièce de votre choix.
+3. Chaque pièce qui contient une vanne fait apparaître un **« Thermostat <pièce> »** : ajoutez-le.
 
-Dans l'onglet **Découverte** de l'intégration, créez :
+## 4. Créer la zone Climat
 
-- **Thermostat <zone>** : consigne, température de la pièce, en chauffe ;
-- **Vanne <nom>** : en chauffe, sonde externe active, régulation PID, précision (en dixièmes de °C : 4 = 0,4 °C), ouverture max, fermeture ;
-- **Demande chaudière**.
+Dans Gladys, zone Climat de type **« Thermostat réel (l'appareil régule lui-même) »** :
 
-Puis, dans Gladys, créez une zone Climat par pièce, de type **« Thermostat réel (l'appareil régule lui-même) »**, sur l'appareil **Thermostat <zone>** (et non sur la vanne). Le planning, la dérogation jusqu'au prochain créneau et l'Arrêt fonctionnent comme d'habitude.
+- **Consigne** : _Thermostat <pièce> - Consigne_
+- **État de fonctionnement** : _Thermostat <pièce> - En chauffe_
+- **Mode de fonctionnement** : _Thermostat <pièce> - Mode_ (indispensable pour le vrai Arrêt)
+- **Capteur de température** : _Thermostat <pièce> - Température pièce_
+- **Alimentation** : laissez vide.
+
+Planning, dérogation jusqu'au prochain créneau et Arrêt fonctionnent ensuite comme d'habitude.
+
+## Réglages dans Gladys
+
+Sur **Thermostat <pièce>** :
+
+- **Régulation** : _Vanne – tout-ou-rien_, _Vanne – PID_ ou _Gladys – consigne forcée_.
+- **Hystérésis** (en dixièmes de °C : 4 = 0,4 °C) : la vanne se ferme à la consigne et se rouvre à consigne moins l'hystérésis. Ignorée en PID ; arrondie au pas de 0,2 °C quand c'est la vanne qui régule.
+- **Circuit chaudière** : la sortie à allumer quand cette pièce chauffe. Avec une seule sortie, elle est choisie d'office.
+
+Sur **Vanne …** : **Ouverture max** (pour équilibrer un radiateur trop puissant) et **Fermeture** (laissez 100 % : en dessous, la vanne laisse passer de l'eau même fermée). Ignorées en PID.
 
 ## Fonctionnement
 
-|                              | Mode `injectee`                                                 | Mode `forcee`                                          |
-| ---------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| Qui régule                   | La vanne, sur la température de la pièce                        | L'intégration (hystérésis réglable)                    |
-| Ce qui est envoyé à la vanne | Consigne + température de la pièce toutes les 5 min             | `heat` + consigne haute pour ouvrir, `off` pour fermer |
-| Si Gladys s'arrête           | La vanne repasse seule sur son capteur interne (au bout de 2 h) | La vanne garde son dernier état                        |
-| Si la sonde se tait          | Idem, repli de la vanne                                         | Repli : la vanne régule seule à la consigne            |
+|                     | Vanne (tout-ou-rien ou PID)                                     | Gladys – consigne forcée                               |
+| ------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
+| Qui régule          | La vanne, sur la température de la pièce                        | L'intégration                                          |
+| Envoyé à la vanne   | Consigne + température de la pièce toutes les 5 min             | `heat` + consigne haute pour ouvrir, `off` pour fermer |
+| Si Gladys s'arrête  | La vanne repasse seule sur son capteur interne (au bout de 2 h) | La vanne garde son dernier état                        |
+| Si la sonde se tait | Idem                                                            | Repli : la vanne régule seule à la consigne            |
 
-- **Arrêt** : Gladys envoie la consigne minimale (4 °C). L'intégration met alors les vannes de la zone en `off`.
-- **Molette de la vanne** (mode `injectee`) : si quelqu'un change la consigne sur la vanne, elle est reprise pour toute la zone et renvoyée à Gladys.
-- **Plusieurs vannes par zone** : elles reçoivent la même température et la même consigne. Chacune garde ses propres réglages. Évitez de mélanger PID et tout-ou-rien dans une même zone.
-- **En PID**, la vanne n'accepte ni l'ouverture, ni la fermeture, ni la précision : ces réglages sont conservés et appliqués quand le PID est désactivé.
-- **Fermeture** : laissez 100 %. En dessous, la vanne laisse passer de l'eau même fermée, et la pièce chauffe dès que le circulateur tourne pour une autre pièce.
-- **Demande chaudière** : une vanne muette depuis plus de 20 min est ignorée. Une vanne en hors-gel qui s'ouvre déclenche bien la chaudière.
+- **Molette de la vanne** : si quelqu'un change la consigne sur une vanne, elle est reprise pour toute la pièce et renvoyée à Gladys.
+- **Demande chaudière** : une vanne muette depuis plus de 20 min est ignorée ; une vanne qui s'ouvre pour le hors-gel déclenche bien la chaudière. La sortie est resynchronisée toutes les 5 min.
+- **Pièce sans sonde** : les vannes utilisent leur capteur intégré.
 
 ## Dépannage
 
-Onglet Configuration → **Logs** : l'intégration signale les vannes ou sondes introuvables dans Zigbee2MQTT, les modèles non supportés, les vannes muettes et chaque changement de la demande chaudière.
+Onglet **Journaux** : appareils trouvés dans Zigbee2MQTT, appareils sans pièce ou disparus, pièces sans sonde, vannes muettes, chaque changement de demande chaudière et chaque consigne reçue.
