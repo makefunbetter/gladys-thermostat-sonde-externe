@@ -6,8 +6,8 @@
     "en": "Works with the Gladys thermostat: room sensor for Sonoff TRVZB valves, frost-safe Off, boiler.",
     "fr": "Compatible thermostat Gladys : sonde de pièce pour vannes Sonoff TRVZB, hors-gel et chaudière."
   },
-  "version": "0.3.0",
-  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.3.0",
+  "version": "0.4.0",
+  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.4.0",
   "gladys_version": ">=4.86.0",
   "cover_image": "https://raw.githubusercontent.com/makefunbetter/gladys-thermostat-sonde-externe/main/cover.png",
   "categories": ["climate"],

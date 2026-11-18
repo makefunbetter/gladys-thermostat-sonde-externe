@@ -64,6 +64,11 @@ test('aucun réglage de vanne ne ressemble à un interrupteur de chauffage', () 
   assert.ok(
     !valve.features.some((x) => x.category === 'switch' && x.type === 'binary' && !x.read_only),
   );
+  const bat = valve.features.find((x) => x.external_id.endsWith(':battery'));
+  assert.deepEqual(
+    [bat.category, bat.type, bat.unit, bat.read_only],
+    ['battery', 'integer', 'percent', true],
+  );
   const lock = valve.features.find((x) => x.external_id.endsWith(':lock'));
   assert.deepEqual([lock.category, lock.type, lock.read_only], ['child-lock', 'binary', false]);
 });

@@ -22,6 +22,7 @@ export function featureTypes(sdk = {}) {
     catSwitch: pick(C, 'SWITCH', 'switch'),
     catText: pick(C, 'TEXT', 'text'),
     catChildLock: pick(C, 'CHILD_LOCK', 'child-lock'),
+    catBattery: pick(C, 'BATTERY', 'battery'),
     typeTarget: pick(T, 'THERMOSTAT.TARGET_TEMPERATURE', 'target-temperature'),
     typeMode: pick(T, 'THERMOSTAT.MODE', 'mode'),
     typeOperating: pick(T, 'THERMOSTAT.OPERATING_STATE', 'operating-state'),
@@ -30,6 +31,7 @@ export function featureTypes(sdk = {}) {
     typeDimmer: pick(T, 'SWITCH.DIMMER', 'dimmer'),
     typeSelect: pick(T, 'TEXT.SELECT', 'select'),
     typeChildLock: pick(T, 'CHILD_LOCK.BINARY', 'binary'),
+    typeBattery: pick(T, 'BATTERY.INTEGER', 'integer'),
     unitCelsius: pick(U, 'CELSIUS', 'celsius'),
     unitPercent: pick(U, 'PERCENT', 'percent'),
   };
@@ -102,6 +104,16 @@ export function buildDevices(catalog, topology, ids, t = featureTypes()) {
     read_only: true,
     keep_history: true,
   };
+  const battery = {
+    name: 'Batterie',
+    category: t.catBattery,
+    type: t.typeBattery,
+    unit: t.unitPercent,
+    min: 0,
+    max: 100,
+    read_only: true,
+    keep_history: true,
+  };
   const percent = (name) => ({
     name,
     category: t.catSwitch,
@@ -127,6 +139,7 @@ export function buildDevices(catalog, topology, ids, t = featureTypes()) {
         max: 1,
         read_only: false,
       },
+      { key: 'battery', ...battery },
     ]);
   }
 
@@ -134,6 +147,7 @@ export function buildDevices(catalog, topology, ids, t = featureTypes()) {
     make('sensor', s.ieee, s.ieee, `Sonde ${s.name}`, [
       { key: 'temperature', name: 'Température', ...temperature },
       ...(s.humidity ? [{ key: 'humidity', name: 'Humidité', ...humidity }] : []),
+      ...(s.battery ? [{ key: 'battery', ...battery }] : []),
     ]);
   }
 

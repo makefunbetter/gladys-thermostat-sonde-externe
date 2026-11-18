@@ -355,3 +355,16 @@ test('sécurité enfant : non choisie dans Gladys → on ne touche pas à la van
   const h = setup();
   assert.ok(!h.to('TRV').some((p) => 'child_lock' in p));
 });
+
+test('batterie : niveau des vannes et des sondes publié, alerte une seule fois sous 20 %', () => {
+  const warnings = [];
+  const h = setup();
+  h.c.log = { ...h.c.log, warn: (m) => warnings.push(m), info() {} };
+  h.c.onValve('TRV', { battery: 72 });
+  h.c.onSensor('TU', { battery: 28 });
+  assert.equal(h.state('valve', 'TRV', 'battery'), 72);
+  assert.equal(h.state('sensor', 'TU', 'battery'), 28);
+  h.c.onSensor('TU', { battery: 18 });
+  h.c.onSensor('TU', { battery: 17 });
+  assert.deepEqual(warnings, ['Sonde « TU » : pile faible (18 %).']);
+});

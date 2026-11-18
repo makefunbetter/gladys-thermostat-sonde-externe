@@ -54,6 +54,8 @@ On **Thermostat <room>**:
 - **Hysteresis** (list in °C: 0.2 to 1 °C, plus 1.5 and 2 °C): the valve closes at the setpoint and reopens at setpoint minus hysteresis. Ignored in PID; rounded to 0.2 °C steps when the valve regulates.
 - **Circuit chaudière** (boiler circuit): the output to turn on when this room heats. With a single output, it is selected automatically.
 
+**Valves** and **sensors** report their **battery level** (log warning below 20 %).
+
 On **Vanne …**: **Sécurité enfant** (child lock: locks the valve knob; left untouched until you set it in Gladys), **Max opening** (to balance an oversized radiator) and **Closing** (keep 100 %: below that, the valve lets water through even when closed). Ignored in PID.
 
 ## How it works

@@ -45,7 +45,11 @@ export function parseCatalog(devices) {
     // Sonde : une température mesurée au premier niveau (pas celle de la puce d'un relais)
     const top = new Map(exposes.filter((e) => e.property).map((e) => [e.property, e]));
     if (top.get('temperature')?.type === 'numeric') {
-      sensors.push({ ...base, humidity: top.get('humidity')?.type === 'numeric' });
+      sensors.push({
+        ...base,
+        humidity: top.get('humidity')?.type === 'numeric',
+        battery: top.get('battery')?.type === 'numeric',
+      });
     }
 
     // Sorties : chaque « switch » pilotable (pas les lumières) avec son attribut d'état

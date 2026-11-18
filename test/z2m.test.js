@@ -18,6 +18,10 @@ test('catalogue Zigbee2MQTT réel : vanne, sonde, sorties multi-voies, lumière 
     [['TU_NICO', true]],
   );
   assert.deepEqual(
+    c.sensors.map((s) => s.battery),
+    [true],
+  );
+  assert.deepEqual(
     c.outputs.map((o) => [o.label, o.property]),
     [
       ['CTRL_CIRCULATEUR – voie 1', 'state_l1'],

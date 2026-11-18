@@ -54,6 +54,8 @@ Sur **Thermostat <pièce>** :
 - **Hystérésis** (liste en °C : 0,2 à 1 °C, plus 1,5 et 2 °C) : la vanne se ferme à la consigne et se rouvre à consigne moins l'hystérésis. Ignorée en PID ; arrondie au pas de 0,2 °C quand c'est la vanne qui régule.
 - **Circuit chaudière** : la sortie à allumer quand cette pièce chauffe. Avec une seule sortie, elle est choisie d'office.
 
+Les **vannes** et les **sondes** remontent leur **niveau de batterie** (alerte dans les journaux sous 20 %).
+
 Sur **Vanne …** : **Sécurité enfant** (bloque la molette de la vanne ; tant que vous ne l'avez pas réglée dans Gladys, l'intégration n'y touche pas), **Ouverture max** (pour équilibrer un radiateur trop puissant) et **Fermeture** (laissez 100 % : en dessous, la vanne laisse passer de l'eau même fermée). Ignorées en PID.
 
 ## Fonctionnement

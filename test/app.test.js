@@ -137,6 +137,14 @@ test('de bout en bout : découverte, pièce, thermostat, Arrêt, sonde, chaudiè
     await gladys.fake.setValue(valve, feature(valve, 'lock'), 1);
     assert.equal(mqtt.sentTo('TRV_NICO').at(-1).child_lock, 'LOCK');
     assert.equal(gladys.fake.lastState(feature(valve, 'lock').external_id), 1);
+
+    // 9. Batterie de la vanne et de la sonde
+    mqtt.deliver('zigbee2mqtt/TRV_NICO', { battery: 72 });
+    mqtt.deliver('zigbee2mqtt/TU_NICO', { battery: 95 });
+    await settle();
+    assert.equal(gladys.fake.lastState(feature(valve, 'battery').external_id), 72);
+    const sensor = find('Sonde TU_NICO');
+    assert.equal(gladys.fake.lastState(feature(sensor, 'battery').external_id), 95);
   } finally {
     await app.stop();
   }

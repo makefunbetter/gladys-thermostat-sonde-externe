@@ -23,6 +23,7 @@ export const RELAY_RESEND_MS = 5 * 60_000; // resynchronisation des sorties chau
 export const ADOPT_GRACE_MS = 2 * 60_000; // délai avant d'attribuer un changement de consigne à la molette
 export const MODE = { OFF: 0, HEATING: 1 }; // THERMOSTAT_MODE de Gladys
 export const NO_CIRCUIT = 'none';
+const LOW_BATTERY = 20; // %
 const OFF_THRESHOLD = LIMITS.setpointMin + 0.01; // consigne minimale = arrêt (thermostat sans mode)
 
 const round1 = (v) => Math.round(v * 10) / 10;
@@ -89,6 +90,7 @@ export class Controller {
           id: s.ieee,
           temp: null,
           humidity: null,
+          battery: null,
           tempAt: 0,
         };
         sensor.name = s.name;
@@ -204,6 +206,7 @@ export class Controller {
     for (const s of this.sensors.values()) {
       this.emit('sensor', s.id, 'temperature', s.temp);
       this.emit('sensor', s.id, 'humidity', s.humidity);
+      this.emit('sensor', s.id, 'battery', s.battery);
     }
     for (const o of this.outputs.values()) this.emit('output', o.id, 'demand', o.on);
   }
@@ -235,6 +238,16 @@ export class Controller {
           ? null
           : v.reported[P.childLock] === V.lock;
     this.emit('valve', v.id, 'lock', lock);
+    if (typeof v.reported.battery === 'number') {
+      this.emit('valve', v.id, 'battery', Math.round(v.reported.battery));
+    }
+  }
+
+  /** Prévient une fois quand une pile passe sous 20 %. */
+  checkBattery(label, previous, next) {
+    const wasOk = previous === null || previous === undefined || previous >= LOW_BATTERY;
+    if (next < LOW_BATTERY && wasOk)
+      this.log.warn(`${label} : pile faible (${Math.round(next)} %).`);
   }
 
   // ---------------------------------------------------------------- connexion
@@ -264,7 +277,13 @@ export class Controller {
 
   onSensor(id, payload) {
     const s = this.sensors.get(id);
-    if (!s || typeof payload.temperature !== 'number') return;
+    if (!s) return;
+    if (typeof payload.battery === 'number') {
+      this.checkBattery(`Sonde « ${s.name} »`, s.battery, payload.battery);
+      s.battery = Math.round(payload.battery);
+      this.emit('sensor', s.id, 'battery', s.battery);
+    }
+    if (typeof payload.temperature !== 'number') return;
     s.temp = round1(payload.temperature);
     s.tempAt = this.now();
     if (typeof payload.humidity === 'number') s.humidity = round1(payload.humidity);
@@ -284,6 +303,9 @@ export class Controller {
     const v = this.valves.get(id);
     const zone = this.zones.get(v.zoneId);
     const prevSetpoint = v.reported[P.setpoint];
+    if (typeof payload.battery === 'number') {
+      this.checkBattery(`Vanne « ${v.name} »`, v.reported.battery, payload.battery);
+    }
     // Une valeur rapportée bien après notre envoi et différente de celui-ci :
     // l'ordre n'a pas été appliqué ou a été modifié ailleurs, on le renverra tout de suite.
     for (const [prop, value] of Object.entries(payload)) {

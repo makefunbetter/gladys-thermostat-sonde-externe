@@ -27,5 +27,6 @@ the notes of the version's GitHub Release.
 - Boiler demand on one or several circuits (circulators), multi-channel relay
   modules included (`state_l1`, `state_l2`…); silent valves are ignored.
 - Per-valve max opening, closing and child lock, from Gladys.
+- Battery level of valves and sensors, with a log warning below 20 %.
 - Built-in MQTT 3.1.1 client: no extra dependency.
 - End-to-end test with the SDK's fake Gladys and a real Zigbee2MQTT catalog.
