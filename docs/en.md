@@ -13,10 +13,12 @@ Supported valves: **Sonoff TRVZB** (firmware 1.3.0+ for hysteresis, 1.4+ for PID
 
 ## 1. Prepare Zigbee2MQTT
 
-In the Zigbee2MQTT UI, **Reporting** tab of each device (wake it with a button press before applying):
+**Automatic**: with the option "Set Zigbee reporting automatically" (on by default), the integration sets the Zigbee reporting of the valves and sensors you add to Gladys. Battery devices are set at their next wake-up (a few minutes to an hour); the outcome shows in the **Logs** tab.
 
-- **Valve**: add `hvacThermostat` / `runningState`, min `0`, max `3600`, change `0`, so it reports when it starts heating (the integration also polls it every 5 min).
-- **Sensor** (e.g. SNZB-02D): set `msTemperatureMeasurement` / `measuredValue` to min `30`, max `900`, change `10` (0.1 °C). Many sensors only report a 1 °C change by default, too coarse for regulation.
+- **Valve**: `hvacThermostat` / `runningState`, min `0`, max `3600`, change `0`, so it reports when it starts heating (the integration also polls it every 5 min).
+- **Sensor** (e.g. SNZB-02D): `msTemperatureMeasurement` / `measuredValue`, min `30`, max `900`, change `10` (0.1 °C). Many sensors only report a 1 °C change by default, too coarse for regulation. Humidity is left unchanged.
+
+A setting that is already as reactive is left alone. With the option off, or if a device refuses (the logs say so), set the same values by hand in the Zigbee2MQTT UI, **Reporting** tab ("Rapports" in French) of the device — not in "Settings (specific)" — after waking it with a button press.
 
 In each valve's **Settings**, set `frost_protection_temperature` to 7 °C: this is the temperature kept while the room is Off.
 

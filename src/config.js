@@ -13,6 +13,7 @@ export const DEFAULTS = {
   forced_high_setpoint: 'max',
   external_refresh_minutes: 5,
   stale_minutes: 20,
+  auto_reporting: true,
 };
 
 function toNumber(value, fallback) {
@@ -59,6 +60,7 @@ export function normalizeConfig(raw = {}) {
         60_000,
       staleMs: Math.max(5, toNumber(c.stale_minutes, DEFAULTS.stale_minutes)) * 60_000,
     },
+    autoReporting: c.auto_reporting !== false && c.auto_reporting !== 'false',
     errors,
   };
   if (!cfg.mqtt.url) errors.push('Adresse du broker MQTT manquante.');

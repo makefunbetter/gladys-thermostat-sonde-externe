@@ -13,10 +13,12 @@ Vannes supportées : **Sonoff TRVZB** (firmware 1.3.0 ou plus pour l'hystérési
 
 ## 1. Préparer Zigbee2MQTT
 
-Dans l'interface Zigbee2MQTT, onglet **Reporting** de chaque appareil (réveillez-le par un appui sur son bouton avant d'appliquer) :
+**Automatique** : avec l'option « Régler les rapports Zigbee automatiquement » (activée par défaut), l'intégration règle elle-même les rapports Zigbee des vannes et sondes que vous ajoutez dans Gladys. Les appareils sur pile sont réglés à leur prochain réveil (quelques minutes à une heure) ; le résultat apparaît dans l'onglet **Journaux**.
 
-- **Vanne** : ajoutez `hvacThermostat` / `runningState`, min `0`, max `3600`, changement `0`, pour qu'elle signale d'elle-même quand elle chauffe (l'intégration l'interroge aussi toutes les 5 min).
-- **Sonde** (ex. SNZB-02D) : réglez `msTemperatureMeasurement` / `measuredValue` à min `30`, max `900`, changement `10` (0,1 °C). Par défaut, beaucoup de sondes ne signalent qu'un changement de 1 °C, trop grossier pour réguler.
+- **Vanne** : `hvacThermostat` / `runningState`, min `0`, max `3600`, changement `0`, pour qu'elle signale d'elle-même quand elle chauffe (l'intégration l'interroge aussi toutes les 5 min).
+- **Sonde** (ex. SNZB-02D) : `msTemperatureMeasurement` / `measuredValue`, min `30`, max `900`, changement `10` (0,1 °C). Par défaut, beaucoup de sondes ne signalent qu'un changement de 1 °C, trop grossier pour réguler. L'humidité n'est pas modifiée.
+
+Un réglage déjà aussi réactif n'est pas touché. Si l'option est désactivée, ou si un appareil refuse (les journaux le disent), faites le même réglage à la main dans l'interface Zigbee2MQTT, onglet **Rapports** (« Reporting » en anglais) de l'appareil — pas dans « Paramètres (spécifiques) » —, après l'avoir réveillé par un appui sur son bouton.
 
 Dans **Réglages** de chaque vanne, mettez `frost_protection_temperature` à 7 °C : c'est la température maintenue quand la pièce est à l'Arrêt.
 

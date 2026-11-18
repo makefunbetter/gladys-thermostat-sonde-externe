@@ -28,5 +28,13 @@ the notes of the version's GitHub Release.
   modules included (`state_l1`, `state_l2`…); silent valves are ignored.
 - Per-valve max opening, closing and child lock, from Gladys.
 - Battery level of valves and sensors, with a log warning below 20 %.
+- Zigbee reporting set automatically (option, on by default): valve `runningState`
+  and sensor temperature at 0.1 °C (30 s to 15 min), at the device's next
+  wake-up; settings already as reactive are left alone.
 - Built-in MQTT 3.1.1 client: no extra dependency.
 - End-to-end test with the SDK's fake Gladys and a real Zigbee2MQTT catalog.
+
+### Changed
+
+- Documentation: README and docs describe the Zigbee2MQTT reporting values and
+  how to set them by hand when the automatic setting is off or refused.

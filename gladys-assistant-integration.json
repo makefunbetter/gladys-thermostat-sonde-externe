@@ -6,8 +6,8 @@
     "en": "Works with the Gladys thermostat: room sensor for Sonoff TRVZB valves, frost-safe Off, boiler.",
     "fr": "Compatible thermostat Gladys : sonde de pièce pour vannes Sonoff TRVZB, hors-gel et chaudière."
   },
-  "version": "0.4.0",
-  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.4.0",
+  "version": "0.5.0",
+  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.5.0",
   "gladys_version": ">=4.86.0",
   "cover_image": "https://raw.githubusercontent.com/makefunbetter/gladys-thermostat-sonde-externe/main/cover.png",
   "categories": ["climate"],
@@ -248,6 +248,19 @@
         "en": "The valve falls back to its built-in sensor if it receives no external temperature for 2 hours.",
         "fr": "La vanne repasse sur sa sonde intégrée si elle ne reçoit plus de température externe pendant 2 heures."
       }
+    },
+    {
+      "key": "auto_reporting",
+      "type": "boolean",
+      "label": {
+        "en": "Set Zigbee reporting automatically",
+        "fr": "Régler les rapports Zigbee automatiquement"
+      },
+      "description": {
+        "en": "Valves report when they start heating, sensors report every 0.1 °C (30 s to 15 min). Battery devices are set at their next wake-up. Turn off to manage it yourself in Zigbee2MQTT.",
+        "fr": "Les vannes signalent quand elles chauffent, les sondes chaque 0,1 °C (30 s à 15 min). Les appareils sur pile sont réglés à leur prochain réveil. Désactivez pour le gérer vous-même dans Zigbee2MQTT."
+      },
+      "default": true
     },
     {
       "key": "external_refresh_minutes",

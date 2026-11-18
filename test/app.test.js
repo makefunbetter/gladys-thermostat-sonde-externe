@@ -145,6 +145,27 @@ test('de bout en bout : découverte, pièce, thermostat, Arrêt, sonde, chaudiè
     assert.equal(gladys.fake.lastState(feature(valve, 'battery').external_id), 72);
     const sensor = find('Sonde TU_NICO');
     assert.equal(gladys.fake.lastState(feature(sensor, 'battery').external_id), 95);
+
+    // 10. Rapports Zigbee : la sonde à 1 °C est réglée à 0,1 °C quand elle se réveille
+    const requests = () =>
+      mqtt.published.filter(
+        (p) => p.topic === 'zigbee2mqtt/bridge/request/device/reporting/configure',
+      );
+    const tu = requests().find((p) => p.payload.id === '0x0ceff6fffedfbd7e');
+    assert.equal(tu.payload.reportable_change, 10);
+    assert.equal(tu.payload.maximum_report_interval, 900);
+    const trv = requests().find((p) => p.payload.id === '0x0ceff6fffedcb689');
+    assert.equal(trv.payload.attribute, 'runningState');
+    mqtt.deliver('zigbee2mqtt/bridge/response/device/reporting/configure', {
+      status: 'ok',
+      data: {},
+      transaction: tu.payload.transaction,
+    });
+    await settle();
+    const count = requests().length;
+    mqtt.deliver('zigbee2mqtt/TU_NICO', { temperature: 18.3 });
+    await settle();
+    assert.equal(requests().length, count);
   } finally {
     await app.stop();
   }

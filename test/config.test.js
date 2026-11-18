@@ -9,6 +9,8 @@ test('valeurs par défaut et nombres avec virgule', () => {
   assert.equal(cfg.mqtt.baseTopic, 'zigbee2mqtt');
   assert.equal(cfg.timing.refreshMs, 5 * 60_000);
   assert.deepEqual(cfg.errors, []);
+  assert.equal(cfg.autoReporting, true);
+  assert.equal(normalizeConfig({ auto_reporting: false }).autoReporting, false);
 });
 
 test('régulation inconnue → valeur par défaut ; broker manquant signalé', () => {

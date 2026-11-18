@@ -30,6 +30,8 @@ test('catalogue Zigbee2MQTT réel : vanne, sonde, sorties multi-voies, lumière 
     ],
   );
   assert.equal(c.outputs[0].id, '0x54ef441000b0bd02-l1');
+  assert.equal(c.sensors[0].reporting.current.reportable_change, 100);
+  assert.deepEqual(c.valves[0].reporting, { endpoint: 1, current: null });
 });
 
 test('le relais avec capteur de température interne n’est pas pris pour une sonde', () => {

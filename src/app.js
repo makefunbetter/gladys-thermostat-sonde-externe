@@ -10,6 +10,7 @@ import { MqttClient } from './mqtt-client.js';
 import { Store } from './store.js';
 import { buildTopology } from './topology.js';
 import { parseCatalog } from './z2m.js';
+import { ReportingManager } from './reporting.js';
 
 /**
  * @param {object} gladys instance GladysIntegration (réelle ou faux Gladys des tests)
@@ -29,7 +30,7 @@ export function createApp(gladys, deps = {}) {
   const types = featureTypes(deps.sdk);
   const ids = (type, platformId) => gladys.externalIds(type, platformId);
 
-  let rt = null; // { rawKey, cfg, client, controller, store, timer }
+  let rt = null; // { rawKey, cfg, client, controller, reporting, store, timer }
   let catalog = { valves: [], sensors: [], outputs: [] };
   let discovered = buildDevices(catalog, { zones: [], outputs: [] }, ids, types);
   let lastPublished = '';
@@ -52,6 +53,22 @@ export function createApp(gladys, deps = {}) {
       lastPublished = json;
     }
     rt?.controller?.setTopology(topology);
+    rt?.reporting?.setTargets(reportingTargets(topology));
+  }
+
+  /** Vannes et sondes gérées (créées et rangées dans une pièce), avec leur rapport Zigbee actuel. */
+  function reportingTargets(topology) {
+    const byIeee = new Map(
+      [
+        ...catalog.valves.map((v) => ({ ...v, kind: 'valve' })),
+        ...catalog.sensors.map((x) => ({ ...x, kind: 'sensor' })),
+      ].map((x) => [x.ieee, x]),
+    );
+    return topology.zones
+      .flatMap((z) => [...z.valves, ...z.sensors])
+      .map((d) => byIeee.get(d.ieee))
+      .filter(Boolean)
+      .map(({ ieee, name, kind, reporting }) => ({ ieee, name, kind, reporting }));
   }
 
   function refreshSoon() {
@@ -79,7 +96,15 @@ export function createApp(gladys, deps = {}) {
 
     const cfg = normalizeConfig(rawConfig);
     cfg.errors.forEach((e) => logger.warn(e));
-    rt = { rawKey, cfg, client: null, controller: null, store: null, timer: null };
+    rt = {
+      rawKey,
+      cfg,
+      client: null,
+      controller: null,
+      reporting: null,
+      store: null,
+      timer: null,
+    };
     if (!cfg.mqtt.url) {
       logger.warn("Renseignez le broker MQTT dans l'onglet Configuration pour démarrer.");
       return;
@@ -109,7 +134,16 @@ export function createApp(gladys, deps = {}) {
     };
 
     const controller = new Controller({ config: cfg, store, out, log: logger });
-    Object.assign(rt, { client, controller, store });
+    const reporting = new ReportingManager({
+      enabled: cfg.autoReporting,
+      log: logger,
+      send: (payload) =>
+        client.publish(
+          `${base}/bridge/request/device/reporting/configure`,
+          JSON.stringify(payload),
+        ),
+    });
+    Object.assign(rt, { client, controller, reporting, store });
     await refresh();
 
     client.on('connect', () => {
@@ -122,7 +156,8 @@ export function createApp(gladys, deps = {}) {
       if (!topic.startsWith(`${base}/`)) return;
       const name = topic.slice(base.length + 1);
       const isCatalog = name === 'bridge/devices';
-      if (!isCatalog && !controller.isKnownDevice(name)) return;
+      const isReportingResponse = name === 'bridge/response/device/reporting/configure';
+      if (!isCatalog && !isReportingResponse && !controller.isKnownDevice(name)) return;
       let payload;
       try {
         payload = JSON.parse(buf.toString('utf8'));
@@ -137,8 +172,11 @@ export function createApp(gladys, deps = {}) {
             `Zigbee2MQTT : vannes ${names(catalog.valves)} · sondes ${names(catalog.sensors)} · sorties ${names(catalog.outputs)}`,
           );
           refreshSoon();
+        } else if (isReportingResponse) {
+          reporting.onResponse(payload);
         } else {
           controller.handleDeviceMessage(name, payload);
+          reporting.onDeviceMessage(name);
         }
       } catch (err) {
         logger.error(`Erreur sur ${topic}`, err);

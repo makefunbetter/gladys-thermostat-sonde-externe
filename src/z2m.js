@@ -2,6 +2,7 @@
 // on y trouve les vannes supportées, les sondes de température et les sorties
 // marche/arrêt (relais, prises, modules multi-voies) proposées dans « Découverte ».
 import { SUPPORTED_MODELS } from './profiles/sonoff-trvzb.js';
+import { findReporting } from './reporting.js';
 
 function walk(exposes, visit) {
   for (const e of exposes || []) {
@@ -37,6 +38,7 @@ export function parseCatalog(devices) {
         ...base,
         min: typeof setpoint?.value_min === 'number' ? setpoint.value_min : null,
         max: typeof setpoint?.value_max === 'number' ? setpoint.value_max : null,
+        reporting: findReporting(d, 'valve'),
       });
       continue;
     }
@@ -49,6 +51,7 @@ export function parseCatalog(devices) {
         ...base,
         humidity: top.get('humidity')?.type === 'numeric',
         battery: top.get('battery')?.type === 'numeric',
+        reporting: findReporting(d, 'sensor'),
       });
     }
 

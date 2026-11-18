@@ -39,6 +39,7 @@ src/z2m.js                        Zigbee2MQTT catalog (bridge/devices): valves, 
 src/topology.js                   zones from the Gladys rooms of the created devices
 src/controller.js                 all the logic, no I/O: injection, Off, forced mode, boiler demand
 src/regulation.js                 pure decisions (hysteresis, boiler demand)
+src/reporting.js                  Zigbee reporting set through Zigbee2MQTT (valve runningState, sensor 0.1 °C)
 src/profiles/sonoff-trvzb.js      everything specific to the Sonoff TRVZB (attributes, values, limits)
 src/devices.js                    devices offered in Discovery (valve, sensor, output, room thermostat)
 src/config.js                     DEFAULTS (mirrors the manifest defaults)
