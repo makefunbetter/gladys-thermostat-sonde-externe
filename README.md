@@ -32,6 +32,10 @@ sensor without them (proprietary Tuya cluster…) is skipped. Humidity is left a
 option off, or if a device refuses, set the same values by hand in the Zigbee2MQTT UI,
 **Reporting** tab ("Rapports" in French) of each device.
 
+The reporting interval also sets when a sensor counts as silent: after twice its maximum
+interval without a message (30 min at 15 min, 2 h with the one-hour factory setting), never
+less than the "silent after" setting. The threshold follows reporting changes.
+
 ## Architecture
 
 | File                           | Role                                                               |

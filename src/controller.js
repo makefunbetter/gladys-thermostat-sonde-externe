@@ -17,6 +17,7 @@ import {
   normalizeExternal,
 } from './profiles/sonoff-trvzb.js';
 import { forcedDecision } from './regulation.js';
+import { staleAfterMs } from './reporting.js';
 
 export const RESEND_MS = 10 * 60_000; // renvoi d'un réglage non pris en compte
 export const RELAY_RESEND_MS = 5 * 60_000; // resynchronisation des sorties chaudière
@@ -92,8 +93,10 @@ export class Controller {
           humidity: null,
           battery: null,
           tempAt: 0,
+          staleLogged: false,
         };
         sensor.name = s.name;
+        this.setSensorReportMax(sensor, s.reportMax ?? null);
         sensor.zoneIds = [...(this.sensors.get(s.ieee)?.zoneIds || []), z.id];
         this.sensors.set(s.ieee, sensor);
         this.byName.set(s.name, { kind: 'sensor', id: s.ieee });
@@ -160,15 +163,34 @@ export class Controller {
     return zone.mode === MODE.OFF || (zone.setpoint !== null && zone.setpoint <= OFF_THRESHOLD);
   }
 
-  isFresh(ts) {
-    return ts > 0 && this.now() - ts < this.cfg.timing.staleMs;
+  isFresh(ts, staleMs = this.cfg.timing.staleMs) {
+    return ts > 0 && this.now() - ts < staleMs;
+  }
+
+  /** Seuil « sonde muette » propre à chaque sonde, recalculé quand son rapport change. */
+  setSensorReportMax(sensorOrId, maxSeconds) {
+    const s = typeof sensorOrId === 'string' ? this.sensors.get(sensorOrId) : sensorOrId;
+    if (!s) return;
+    const staleMs = staleAfterMs(maxSeconds, this.cfg.timing.staleMs);
+    const base = this.cfg.timing.staleMs;
+    if (s.staleMs !== staleMs && !(s.staleMs === undefined && staleMs === base)) {
+      this.log.info(
+        `Sonde « ${s.name} » : considérée muette après ${Math.round(staleMs / 60_000)} min sans message.`,
+      );
+    }
+    s.reportMax = maxSeconds;
+    s.staleMs = staleMs;
+  }
+
+  sensorFresh(s) {
+    return this.isFresh(s.tempAt, s.staleMs);
   }
 
   zoneTemp(zone) {
     return average(
       zone.sensorIds
         .map((id) => this.sensors.get(id))
-        .filter((s) => s && s.temp !== null && this.isFresh(s.tempAt))
+        .filter((s) => s && s.temp !== null && this.sensorFresh(s))
         .map((s) => s.temp),
     );
   }
@@ -177,7 +199,7 @@ export class Controller {
     return average(
       zone.sensorIds
         .map((id) => this.sensors.get(id))
-        .filter((s) => s && s.humidity !== null && this.isFresh(s.tempAt))
+        .filter((s) => s && s.humidity !== null && this.sensorFresh(s))
         .map((s) => s.humidity),
     );
   }
@@ -286,6 +308,10 @@ export class Controller {
     if (typeof payload.temperature !== 'number') return;
     s.temp = round1(payload.temperature);
     s.tempAt = this.now();
+    if (s.staleLogged) {
+      this.log.info(`Sonde « ${s.name} » : de nouveau disponible.`);
+      s.staleLogged = false;
+    }
     if (typeof payload.humidity === 'number') s.humidity = round1(payload.humidity);
     this.emit('sensor', s.id, 'temperature', s.temp);
     this.emit('sensor', s.id, 'humidity', s.humidity);
@@ -475,7 +501,11 @@ export class Controller {
   evaluateForced(zone) {
     if (zone.regulation !== REGULATION.FORCED) return;
     const temp = this.zoneTemp(zone);
-    const inGrace = this.now() - this.startedAt < this.cfg.timing.staleMs;
+    const grace = Math.max(
+      this.cfg.timing.staleMs,
+      ...zone.sensorIds.map((id) => this.sensors.get(id)?.staleMs ?? 0),
+    );
+    const inGrace = this.now() - this.startedAt < grace;
     if (temp === null && inGrace && zone.sensorIds.length && !this.isZoneOff(zone)) return;
     if (temp === null && !this.isZoneOff(zone)) {
       if (!zone.fallback) {
@@ -573,6 +603,14 @@ export class Controller {
 
   tick() {
     const now = this.now();
+    for (const s of this.sensors.values()) {
+      if (s.tempAt && !this.sensorFresh(s) && !s.staleLogged) {
+        this.log.warn(
+          `Sonde « ${s.name} » muette depuis plus de ${Math.round(s.staleMs / 60_000)} min : température de la pièce plus utilisée.`,
+        );
+        s.staleLogged = true;
+      }
+    }
     for (const zone of this.zones.values()) {
       this.inject(zone, true);
       if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);

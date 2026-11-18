@@ -137,6 +137,22 @@ export function createApp(gladys, deps = {}) {
     const reporting = new ReportingManager({
       enabled: cfg.autoReporting,
       log: logger,
+      onApplied: (target, applied) => {
+        if (target.kind !== 'sensor') return;
+        // Zigbee2MQTT republie son catalogue ensuite ; d'ici là, on retient le nouveau réglage
+        // pour qu'un recalcul des zones ne remette pas l'ancien intervalle.
+        const entry = catalog.sensors.find((x) => x.ieee === target.ieee);
+        if (entry?.reporting) {
+          entry.reporting.current = {
+            cluster: 'msTemperatureMeasurement',
+            attribute: 'measuredValue',
+            minimum_report_interval: applied.min,
+            maximum_report_interval: applied.max,
+            reportable_change: applied.change,
+          };
+        }
+        controller.setSensorReportMax(target.ieee, applied.max);
+      },
       send: (payload) =>
         client.publish(
           `${base}/bridge/request/device/reporting/configure`,

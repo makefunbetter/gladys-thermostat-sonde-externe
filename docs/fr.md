@@ -62,15 +62,16 @@ Sur **Vanne …** : **Sécurité enfant** (bloque la molette de la vanne ; tant 
 
 ## Fonctionnement
 
-|                     | Vanne (tout-ou-rien ou PID)                                     | Gladys – consigne forcée                                                                                                                 |
-| ------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Qui régule          | La vanne, sur la température de la pièce                        | L'intégration                                                                                                                            |
-| Envoyé à la vanne   | Consigne + température de la pièce toutes les 5 min             | Température de la pièce + consigne maximale de la vanne pour l'ouvrir, consigne minimale pour la rendre inactive (elle reste en chauffe) |
-| Si Gladys s'arrête  | La vanne repasse seule sur son capteur interne (au bout de 2 h) | La vanne garde sa dernière consigne, puis repasse sur son capteur interne au bout de 2 h                                                 |
-| Si la sonde se tait | Idem                                                            | Repli : la vanne régule seule à la consigne                                                                                              |
+|                     | Vanne (tout-ou-rien ou PID)                                                                            | Gladys – consigne forcée                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Qui régule          | La vanne, sur la température de la pièce                                                               | L'intégration                                                                                                                            |
+| Envoyé à la vanne   | Consigne + température de la pièce toutes les 5 min                                                    | Température de la pièce + consigne maximale de la vanne pour l'ouvrir, consigne minimale pour la rendre inactive (elle reste en chauffe) |
+| Si Gladys s'arrête  | La vanne repasse seule sur son capteur interne (au bout de 2 h)                                        | La vanne garde sa dernière consigne, puis repasse sur son capteur interne au bout de 2 h                                                 |
+| Si la sonde se tait | L'intégration cesse d'injecter (sonde muette) ; la vanne repasse sur son capteur interne 2 h plus tard | Repli immédiat dès que la sonde est muette : la vanne régule seule à la consigne                                                         |
 
 - **Molette de la vanne** : si quelqu'un change la consigne sur une vanne, elle est reprise pour toute la pièce et renvoyée à Gladys.
 - **Demande chaudière** : une vanne muette depuis plus de 20 min est ignorée ; une vanne qui s'ouvre pour le hors-gel déclenche bien la chaudière. La sortie est resynchronisée toutes les 5 min.
+- **Sonde muette** : une sonde est considérée muette quand elle n'a rien envoyé pendant **deux fois son intervalle de rapport** lu dans Zigbee2MQTT (30 min pour une sonde réglée à 15 min, 2 h au réglage d'usine d'une heure), jamais moins que le réglage « Ignorer une vanne ou sonde muette après ». Le seuil suit automatiquement les changements de rapport. Les journaux signalent la sonde muette, puis son retour.
 - **Pièce sans sonde** : les vannes utilisent leur capteur intégré.
 
 ## Dépannage

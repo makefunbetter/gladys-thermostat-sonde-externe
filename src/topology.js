@@ -52,7 +52,9 @@ export function buildTopology(catalog, created) {
       r[kind === 'valve' ? 'valves' : 'sensors'].push({
         ieee: found.ieee,
         name: found.name,
-        ...(kind === 'valve' ? { min: found.min ?? null, max: found.max ?? null } : {}),
+        ...(kind === 'valve'
+          ? { min: found.min ?? null, max: found.max ?? null }
+          : { reportMax: found.reporting?.current?.maximum_report_interval ?? null }),
       });
     } else if (kind === 'output') {
       const found = outputsById.get(id);

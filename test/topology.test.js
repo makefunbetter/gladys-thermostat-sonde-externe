@@ -9,7 +9,11 @@ const catalog = {
     { ieee: 'v3', name: 'TRV_SALON_1' },
   ],
   sensors: [
-    { ieee: 's1', name: 'TU_NICO' },
+    {
+      ieee: 's1',
+      name: 'TU_NICO',
+      reporting: { endpoint: 1, current: { maximum_report_interval: 900 } },
+    },
     { ieee: 's2', name: 'TU_SALON' },
   ],
   outputs: [{ id: 'o1-l1', name: 'CTRL', label: 'CTRL – voie 1', property: 'state_l1' }],
@@ -43,6 +47,7 @@ test('zones formées par pièce : vannes + sondes de la même pièce', () => {
     t.outputs.map((o) => o.id),
     ['o1-l1'],
   );
+  assert.equal(t.zones[0].sensors[0].reportMax, 900);
   assert.ok(t.warnings.some((w) => w.includes('Salon')));
   assert.ok(t.warnings.some((w) => w.includes('Salle de bain')));
 });

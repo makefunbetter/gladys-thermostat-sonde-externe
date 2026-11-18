@@ -6,8 +6,8 @@
     "en": "Works with the Gladys thermostat: room sensor for Sonoff TRVZB valves, frost-safe Off, boiler.",
     "fr": "Compatible thermostat Gladys : sonde de pièce pour vannes Sonoff TRVZB, hors-gel et chaudière."
   },
-  "version": "0.5.0",
-  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.5.0",
+  "version": "0.6.0",
+  "docker_image": "ghcr.io/makefunbetter/gladys-thermostat-sonde-externe:0.6.0",
   "gladys_version": ">=4.86.0",
   "cover_image": "https://raw.githubusercontent.com/makefunbetter/gladys-thermostat-sonde-externe/main/cover.png",
   "categories": ["climate"],
@@ -279,6 +279,10 @@
       "label": {
         "en": "Ignore a silent valve or sensor after (min)",
         "fr": "Ignorer une vanne ou sonde muette après (min)"
+      },
+      "description": {
+        "en": "A valve silent this long is ignored for the boiler. For a sensor it is a minimum: the integration waits twice the sensor's reporting interval read in Zigbee2MQTT (30 min at 15 min).",
+        "fr": "Une vanne muette depuis ce délai est ignorée pour la chaudière. Pour une sonde, c'est un minimum : l'intégration attend deux fois son intervalle de rapport lu dans Zigbee2MQTT (30 min pour 15 min)."
       },
       "default": 20,
       "min": 5,

@@ -33,6 +33,19 @@ export const WANTED = {
   },
 };
 
+/**
+ * Délai après lequel une sonde est considérée muette, d'après l'intervalle maximal de son
+ * rapport de température (une sonde saine parle au moins à cet intervalle) : on tolère un
+ * rapport perdu, soit deux intervalles, sans descendre sous le réglage de l'utilisateur.
+ * Intervalle inconnu ou sans rapport périodique (0, 65535) : réglage de l'utilisateur.
+ * @param {number|null|undefined} maxSeconds maximum_report_interval lu dans Zigbee2MQTT
+ * @param {number} baseMs réglage « Ignorer une vanne ou sonde muette après »
+ */
+export function staleAfterMs(maxSeconds, baseMs) {
+  if (typeof maxSeconds !== 'number' || maxSeconds <= 0 || maxSeconds >= 65535) return baseMs;
+  return Math.max(baseMs, 2 * maxSeconds * 1000);
+}
+
 // Réponses Zigbee qui ne changeront pas en réessayant
 const PERMANENT = /UNSUPPORTED_ATTRIBUTE|UNREPORTABLE_ATTRIBUTE|UNSUPPORTED_CLUSTER|UNSUP_/i;
 
@@ -76,9 +89,11 @@ export class ReportingManager {
    * @param {(payload: object) => void} o.send publie la requête (ajoute le topic)
    * @param {object} o.log
    * @param {() => number} [o.now]
+   * @param {(target: object, applied: object) => void} [o.onApplied]
    */
-  constructor({ enabled, send, log, now = Date.now }) {
+  constructor({ enabled, send, log, now = Date.now, onApplied = () => {} }) {
     this.enabled = enabled;
+    this.onApplied = onApplied; // (cible, réglage appliqué) : met à jour le seuil « muette »
     this.send = send;
     this.log = log;
     this.now = now;
@@ -153,6 +168,7 @@ export class ReportingManager {
     if (payload.status === 'ok') {
       st.done = true;
       this.targets.delete(t.name);
+      this.onApplied(t, want);
       const change = t.kind === 'sensor' ? ', 0,1 °C' : '';
       this.log.info(
         `Rapports Zigbee réglés sur « ${t.name} » (${want.label} : ${want.min} s à ${want.max / 60} min${change}).`,

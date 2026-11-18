@@ -31,6 +31,10 @@ the notes of the version's GitHub Release.
 - Zigbee reporting set automatically (option, on by default): valve `runningState`
   and sensor temperature at 0.1 °C (30 s to 15 min), at the device's next
   wake-up; settings already as reactive are left alone.
+- Silent sensor threshold computed per sensor from its temperature reporting
+  interval read in Zigbee2MQTT (twice the interval, never below the
+  "silent after" setting), updated when the reporting changes; log lines when a
+  sensor goes silent and when it comes back.
 - Built-in MQTT 3.1.1 client: no extra dependency.
 - End-to-end test with the SDK's fake Gladys and a real Zigbee2MQTT catalog.
 

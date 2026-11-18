@@ -7,6 +7,7 @@ import {
   isGoodEnough,
   RETRY_MS,
   MAX_ATTEMPTS,
+  staleAfterMs,
 } from '../src/reporting.js';
 
 const MIN = 60_000;
@@ -156,4 +157,37 @@ test('option désactivée ou réponse étrangère : rien ne se passe', () => {
   const g = setup();
   g.m.onResponse({ status: 'ok', transaction: 'autre' });
   assert.deepEqual(g.logs.info, []);
+});
+
+test('seuil « sonde muette » : deux intervalles max, jamais sous le réglage', () => {
+  const base = 20 * MIN;
+  assert.equal(staleAfterMs(900, base), 30 * MIN); // réglé par l'intégration
+  assert.equal(staleAfterMs(3600, base), 120 * MIN); // réglage d'usine de la SNZB-02D
+  assert.equal(staleAfterMs(300, base), base);
+  assert.equal(staleAfterMs(null, base), base);
+  assert.equal(staleAfterMs(65535, base), base); // pas de rapport périodique
+});
+
+test('rapport appliqué : la cible est signalée (pour recalculer le seuil)', () => {
+  const applied = [];
+  const m = new ReportingManager({
+    enabled: true,
+    now: () => 0,
+    send: () => {},
+    log: { info() {}, warn() {}, debug() {} },
+    onApplied: (t, w) => applied.push([t.name, w.max]),
+  });
+  m.setTargets([
+    {
+      ieee: '0xs',
+      name: 'TU',
+      kind: 'sensor',
+      reporting: findReporting(byName('TU_NICO'), 'sensor'),
+    },
+  ]);
+  const sent = [];
+  m.send = (p) => sent.push(p);
+  m.onDeviceMessage('TU');
+  m.onResponse({ status: 'ok', transaction: sent[0].transaction });
+  assert.deepEqual(applied, [['TU', 900]]);
 });

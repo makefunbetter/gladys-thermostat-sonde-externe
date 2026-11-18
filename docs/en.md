@@ -62,15 +62,16 @@ On **Vanne …**: **Sécurité enfant** (child lock: locks the valve knob; left 
 
 ## How it works
 
-|                           | Valve (on/off or PID)                                   | Gladys – forced setpoint                                                                                                     |
-| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Who regulates             | The valve, on the room temperature                      | The integration                                                                                                              |
-| Sent to the valve         | Setpoint + room temperature every 5 min                 | Room temperature + the valve's maximum setpoint to open it, its minimum setpoint to make it inactive (it stays in heat mode) |
-| If Gladys stops           | The valve falls back to its built-in sensor (after 2 h) | The valve keeps its last setpoint, then falls back to its built-in sensor after 2 h                                          |
-| If the sensor goes silent | Same                                                    | Fallback: the valve regulates on its own at the setpoint                                                                     |
+|                           | Valve (on/off or PID)                                                                                  | Gladys – forced setpoint                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Who regulates             | The valve, on the room temperature                                                                     | The integration                                                                                                              |
+| Sent to the valve         | Setpoint + room temperature every 5 min                                                                | Room temperature + the valve's maximum setpoint to open it, its minimum setpoint to make it inactive (it stays in heat mode) |
+| If Gladys stops           | The valve falls back to its built-in sensor (after 2 h)                                                | The valve keeps its last setpoint, then falls back to its built-in sensor after 2 h                                          |
+| If the sensor goes silent | The integration stops injecting (sensor silent); the valve falls back to its built-in sensor 2 h later | Immediate fallback once the sensor is silent: the valve regulates on its own at the setpoint                                 |
 
 - **Valve knob**: if someone changes the setpoint on a valve, it is adopted for the whole room and sent back to Gladys.
 - **Boiler demand**: a valve silent for more than 20 min is ignored; a valve opening for frost protection does trigger the boiler. Outputs are resynchronized every 5 min.
+- **Silent sensor**: a sensor is considered silent after **twice its reporting interval** read in Zigbee2MQTT without any message (30 min for a sensor set to 15 min, 2 h with the one-hour factory setting), never less than the "Ignore a silent valve or sensor after" setting. The threshold follows reporting changes automatically. The logs report the silent sensor, then its return.
 - **Room without a sensor**: its valves use their built-in sensor.
 
 ## Troubleshooting

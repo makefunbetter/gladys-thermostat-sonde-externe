@@ -368,3 +368,36 @@ test('batterie : niveau des vannes et des sondes publié, alerte une seule fois 
   h.c.onSensor('TU', { battery: 17 });
   assert.deepEqual(warnings, ['Sonde « TU » : pile faible (18 %).']);
 });
+
+test('sonde muette : seuil calculé sur son intervalle de rapport, et mis à jour', () => {
+  const warnings = [];
+  const zones = [
+    {
+      id: 'bu',
+      name: 'bu',
+      valves: [{ ieee: 'VB', name: 'VB' }],
+      sensors: [{ ieee: 'TB', name: 'TB', reportMax: 3600 }], // réglage d'usine : 1 h
+    },
+  ];
+  const h = setup({ zones });
+  h.c.log = { ...h.c.log, warn: (m) => warnings.push(m), info() {} };
+  h.c.setZoneValue('bu', 'regulation', 'forced');
+  h.c.setZoneValue('bu', 'setpoint', 20);
+  h.c.onSensor('TB', { temperature: 19 });
+  h.advance(50 * MIN); // pièce stable : la sonde se tait légitimement
+  h.c.tick();
+  assert.equal(h.c.zones.get('bu').fallback, false);
+  assert.deepEqual(warnings, []);
+  h.advance(75 * MIN); // plus de deux heures : vraiment muette
+  h.c.tick();
+  assert.equal(h.c.zones.get('bu').fallback, true);
+  assert.match(warnings[0], /TB.*120 min/);
+
+  // Rapport réglé à 15 min par l'intégration : seuil ramené à 30 min
+  h.c.onSensor('TB', { temperature: 19 });
+  assert.equal(h.c.zones.get('bu').fallback, false);
+  h.c.setSensorReportMax('TB', 900);
+  h.advance(31 * MIN);
+  h.c.tick();
+  assert.equal(h.c.zones.get('bu').fallback, true);
+});

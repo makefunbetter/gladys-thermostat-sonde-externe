@@ -147,6 +147,7 @@ test('de bout en bout : découverte, pièce, thermostat, Arrêt, sonde, chaudiè
     assert.equal(gladys.fake.lastState(feature(sensor, 'battery').external_id), 95);
 
     // 10. Rapports Zigbee : la sonde à 1 °C est réglée à 0,1 °C quand elle se réveille
+    assert.equal(app.controller().sensors.get('0x0ceff6fffedfbd7e').staleMs, 120 * 60_000);
     const requests = () =>
       mqtt.published.filter(
         (p) => p.topic === 'zigbee2mqtt/bridge/request/device/reporting/configure',
@@ -162,6 +163,8 @@ test('de bout en bout : découverte, pièce, thermostat, Arrêt, sonde, chaudiè
       transaction: tu.payload.transaction,
     });
     await settle();
+    // Seuil « sonde muette » : 2 h avec le réglage d'usine (1 h), 30 min une fois réglée
+    assert.equal(app.controller().sensors.get('0x0ceff6fffedfbd7e').staleMs, 30 * 60_000);
     const count = requests().length;
     mqtt.deliver('zigbee2mqtt/TU_NICO', { temperature: 18.3 });
     await settle();
