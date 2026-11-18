@@ -113,6 +113,8 @@ export class Controller {
         };
         valve.name = v.name;
         valve.zoneId = z.id;
+        valve.min = typeof v.min === 'number' ? v.min : LIMITS.setpointMin;
+        valve.max = typeof v.max === 'number' ? v.max : LIMITS.setpointMax;
         this.valves.set(v.ieee, valve);
         this.byName.set(v.name, { kind: 'valve', id: v.ieee });
       }
@@ -212,7 +214,7 @@ export class Controller {
     this.emit('zone', zone.id, 'temperature', this.zoneTemp(zone));
     this.emit('zone', zone.id, 'humidity', this.zoneHumidity(zone));
     this.emit('zone', zone.id, 'regulation', zone.regulation);
-    this.emit('zone', zone.id, 'hysteresis', Math.round(zone.hysteresis * 10));
+    this.emit('zone', zone.id, 'hysteresis', zone.hysteresis.toFixed(1));
     this.emit('zone', zone.id, 'circuit', this.zoneCircuit(zone) ?? NO_CIRCUIT);
     this.emit(
       'zone',
@@ -226,6 +228,13 @@ export class Controller {
     this.emit('valve', v.id, 'operating', v.heating && this.isFresh(v.lastSeen));
     this.emit('valve', v.id, 'opening', v.settings.opening);
     this.emit('valve', v.id, 'closing', v.settings.closing);
+    const lock =
+      typeof v.settings.childLock === 'boolean'
+        ? v.settings.childLock
+        : v.reported[P.childLock] === undefined
+          ? null
+          : v.reported[P.childLock] === V.lock;
+    this.emit('valve', v.id, 'lock', lock);
   }
 
   // ---------------------------------------------------------------- connexion
@@ -266,8 +275,8 @@ export class Controller {
       if (!zone) continue;
       this.emit('zone', zone.id, 'temperature', this.zoneTemp(zone));
       this.emit('zone', zone.id, 'humidity', this.zoneHumidity(zone));
+      this.inject(zone, false);
       if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);
-      else this.inject(zone, false);
     }
   }
 
@@ -313,7 +322,7 @@ export class Controller {
     else if (
       prev !== undefined &&
       !same(prev, reportedSp) &&
-      !same(reportedSp, normalizeSetpoint(zone.setpoint))
+      !same(reportedSp, normalizeSetpoint(zone.setpoint, v.min, v.max))
     ) {
       const sent = v.sent[P.setpoint];
       const ours = sent && same(sent.value, reportedSp);
@@ -356,10 +365,14 @@ export class Controller {
         if (!REGULATIONS.includes(String(value))) throw new Error(`Régulation inconnue : ${value}`);
         patch = { regulation: String(value) };
         break;
-      case 'hysteresis': // reçue en dixièmes de degré
-        if (!Number.isFinite(n)) throw new Error(`Hystérésis invalide : ${value}`);
-        patch = { hysteresis: Math.min(2, Math.max(0.1, n / 10)) };
+      case 'hysteresis': {
+        // valeur de la liste de choix, en °C ("0.4") ; virgule acceptée
+        const h = Number(String(value).replace(',', '.'));
+        if (!Number.isFinite(h) || h < 0.1 || h > 2)
+          throw new Error(`Hystérésis invalide : ${value}`);
+        patch = { hysteresis: h };
         break;
+      }
       case 'circuit': {
         const c = String(value);
         if (c !== NO_CIRCUIT && !this.outputs.has(c)) throw new Error(`Circuit inconnu : ${value}`);
@@ -388,25 +401,29 @@ export class Controller {
       this.log.info(`Zone « ${zone.name} » : ${key} = ${value}.`);
     }
     if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);
-    else {
-      for (const v of this.zoneValves(zone)) this.reconcile(v);
-      this.inject(zone, false);
-    }
+    else for (const v of this.zoneValves(zone)) this.reconcile(v);
+    this.inject(zone, false);
     this.updateOutputs();
   }
 
   setValveSetting(id, key, value) {
     const v = this.valves.get(id);
     if (!v) throw new Error(`Vanne inconnue : ${id}`);
-    if (key !== 'opening' && key !== 'closing') throw new Error(`Réglage inconnu : ${key}`);
     const n = Number(value);
-    if (!Number.isFinite(n)) throw new Error('Pourcentage invalide');
-    const patch = { [key]: Math.round(Math.min(100, Math.max(0, n))) };
+    let patch;
+    if (key === 'lock') {
+      patch = { childLock: n === 1 || value === true };
+    } else if (key === 'opening' || key === 'closing') {
+      if (!Number.isFinite(n)) throw new Error('Pourcentage invalide');
+      patch = { [key]: Math.round(Math.min(100, Math.max(0, n))) };
+    } else {
+      throw new Error(`Réglage inconnu : ${key}`);
+    }
     Object.assign(v.settings, patch);
     this.store.setValve(id, patch);
     this.cache.delete(`valve|${id}|${key}`);
     this.emitValve(v);
-    if (this.zones.get(v.zoneId)?.regulation === REGULATION.TRV_PID) {
+    if (key !== 'lock' && this.zones.get(v.zoneId)?.regulation === REGULATION.TRV_PID) {
       this.log.info(`Vanne « ${v.name} » en PID : ${key} sera appliqué hors PID.`);
     }
     this.reconcile(v);
@@ -415,7 +432,6 @@ export class Controller {
   // ---------------------------------------------------------------- régulation
 
   inject(zone, periodic) {
-    if (zone.regulation === REGULATION.FORCED) return;
     const temp = this.zoneTemp(zone);
     if (temp === null) return; // sonde muette : la vanne basculera seule sur sa sonde interne
     const value = normalizeExternal(temp);
@@ -482,15 +498,15 @@ export class Controller {
     if (forced && !zone.fallback && hasSensor && this.zoneTemp(zone) === null) return d; // démarrage
     if (!forced || zone.fallback || !hasSensor) {
       d[P.systemMode] = V.modeHeat;
-      if (zone.setpoint !== null) d[P.setpoint] = normalizeSetpoint(zone.setpoint);
+      if (zone.setpoint !== null) d[P.setpoint] = normalizeSetpoint(zone.setpoint, v.min, v.max);
       return d;
     }
-    if (zone.forcedOn) {
-      d[P.systemMode] = V.modeHeat;
-      d[P.setpoint] = normalizeSetpoint(this.cfg.forced.highSetpoint);
-    } else {
-      d[P.systemMode] = V.modeOff;
-    }
+    // Consigne forcée : la vanne reste en chauffe ; consigne haute pour ouvrir,
+    // consigne minimale de la vanne pour la rendre inactive.
+    d[P.systemMode] = V.modeHeat;
+    d[P.setpoint] = zone.forcedOn
+      ? normalizeSetpoint(this.cfg.forced.highSetpoint ?? v.max, v.min, v.max)
+      : normalizeSetpoint(v.min, v.min, v.max);
     return d;
   }
 
@@ -536,8 +552,8 @@ export class Controller {
   tick() {
     const now = this.now();
     for (const zone of this.zones.values()) {
+      this.inject(zone, true);
       if (zone.regulation === REGULATION.FORCED) this.evaluateForced(zone);
-      else this.inject(zone, true);
     }
     for (const v of this.valves.values()) {
       if (

@@ -19,12 +19,13 @@ the notes of the version's GitHub Release.
 - Works with the Gladys thermostat ("Real thermostat" Climate zone): setpoint,
   `mode` (real Off), `operating-state`, room temperature and humidity.
 - Three regulations per room, chosen from Gladys: valve on/off or valve PID on
-  the room temperature, or forced setpoint (the integration regulates and
-  opens/closes the valve, like Better Thermostat's "target temperature").
+  the room temperature, or forced setpoint (the integration regulates on the room temperature, like
+  Better Thermostat's "target temperature", and drives the valve between its
+  own minimum and maximum setpoints read from Zigbee2MQTT).
 - One hysteresis per room, sent to the valve or applied by the integration.
 - Off puts the valves in `off`, so their own frost protection applies.
 - Boiler demand on one or several circuits (circulators), multi-channel relay
   modules included (`state_l1`, `state_l2`…); silent valves are ignored.
-- Per-valve max opening and closing, from Gladys.
+- Per-valve max opening, closing and child lock, from Gladys.
 - Built-in MQTT 3.1.1 client: no extra dependency.
 - End-to-end test with the SDK's fake Gladys and a real Zigbee2MQTT catalog.

@@ -16,6 +16,7 @@ export const P = {
   accuracy: 'temperature_accuracy',
   opening: 'valve_opening_degree',
   closing: 'valve_closing_degree',
+  childLock: 'child_lock',
 };
 
 export const V = {
@@ -25,6 +26,8 @@ export const V = {
   sensorRemote: 'remote_temperature',
   sensorLocal: 'local_temperature',
   sensorOffline: 'remote_source_offline',
+  lock: 'LOCK',
+  unlock: 'UNLOCK',
 };
 
 export const LIMITS = {
@@ -49,8 +52,8 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const roundStep = (v, step) => Math.round(v / step) * step;
 const round1 = (v) => Math.round(v * 10) / 10;
 
-export function normalizeSetpoint(v) {
-  return clamp(roundStep(v, LIMITS.setpointStep), LIMITS.setpointMin, LIMITS.setpointMax);
+export function normalizeSetpoint(v, min = LIMITS.setpointMin, max = LIMITS.setpointMax) {
+  return clamp(roundStep(v, LIMITS.setpointStep), min, max);
 }
 
 export function normalizeExternal(v) {
@@ -66,16 +69,22 @@ export function normalizeAccuracy(v) {
  * Réglages voulus sur la vanne selon la régulation de sa zone.
  * @param {string} regulation REGULATION.*
  * @param {number} hysteresis hystérésis de la zone (°C)
- * @param {{opening:number, closing:number}} s réglages propres à la vanne
+ * @param {{opening:number, closing:number, childLock?:boolean|null}} s réglages propres à la vanne
  * @param {boolean} useRoomSensor la zone a une sonde : la vanne doit l'utiliser
  */
 export function desiredSettings(regulation, hysteresis, s, useRoomSensor = true) {
-  const sensor = useRoomSensor && regulation !== REGULATION.FORCED ? V.sensorRemote : V.sensorLocal;
+  // La vanne compare toujours sa consigne à la température de la pièce quand il y a une sonde,
+  // y compris en consigne forcée (sinon la tête, chauffée par le radiateur, refermerait la vanne).
+  const sensor = useRoomSensor ? V.sensorRemote : V.sensorLocal;
+  // Verrouillage de la molette : seulement si l'utilisateur l'a choisi dans Gladys
+  const lock =
+    typeof s.childLock === 'boolean' ? { [P.childLock]: s.childLock ? V.lock : V.unlock } : {};
   if (regulation === REGULATION.TRV_PID) {
     // En PID, ouverture/fermeture/précision ne sont pas acceptées par la vanne.
-    return { [P.sensorSelect]: sensor, [P.pid]: true };
+    return { [P.sensorSelect]: sensor, [P.pid]: true, ...lock };
   }
   return {
+    ...lock,
     [P.sensorSelect]: sensor,
     [P.pid]: false,
     [P.accuracy]:

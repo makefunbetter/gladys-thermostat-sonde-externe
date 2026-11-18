@@ -51,19 +51,19 @@ Schedules, override until the next slot and Off then work as usual.
 On **Thermostat <room>**:
 
 - **Régulation**: _Vanne – tout-ou-rien_ (valve on/off), _Vanne – PID_ or _Gladys – consigne forcée_ (forced setpoint).
-- **Hysteresis** (tenths of °C: 4 = 0.4 °C): the valve closes at the setpoint and reopens at setpoint minus hysteresis. Ignored in PID; rounded to 0.2 °C steps when the valve regulates.
+- **Hysteresis** (list in °C: 0.2 to 1 °C, plus 1.5 and 2 °C): the valve closes at the setpoint and reopens at setpoint minus hysteresis. Ignored in PID; rounded to 0.2 °C steps when the valve regulates.
 - **Circuit chaudière** (boiler circuit): the output to turn on when this room heats. With a single output, it is selected automatically.
 
-On **Vanne …**: **Max opening** (to balance an oversized radiator) and **Closing** (keep 100 %: below that, the valve lets water through even when closed). Ignored in PID.
+On **Vanne …**: **Sécurité enfant** (child lock: locks the valve knob; left untouched until you set it in Gladys), **Max opening** (to balance an oversized radiator) and **Closing** (keep 100 %: below that, the valve lets water through even when closed). Ignored in PID.
 
 ## How it works
 
-|                           | Valve (on/off or PID)                                   | Gladys – forced setpoint                                 |
-| ------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| Who regulates             | The valve, on the room temperature                      | The integration                                          |
-| Sent to the valve         | Setpoint + room temperature every 5 min                 | `heat` + high setpoint to open, `off` to close           |
-| If Gladys stops           | The valve falls back to its built-in sensor (after 2 h) | The valve keeps its last state                           |
-| If the sensor goes silent | Same                                                    | Fallback: the valve regulates on its own at the setpoint |
+|                           | Valve (on/off or PID)                                   | Gladys – forced setpoint                                                                                                     |
+| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Who regulates             | The valve, on the room temperature                      | The integration                                                                                                              |
+| Sent to the valve         | Setpoint + room temperature every 5 min                 | Room temperature + the valve's maximum setpoint to open it, its minimum setpoint to make it inactive (it stays in heat mode) |
+| If Gladys stops           | The valve falls back to its built-in sensor (after 2 h) | The valve keeps its last setpoint, then falls back to its built-in sensor after 2 h                                          |
+| If the sensor goes silent | Same                                                    | Fallback: the valve regulates on its own at the setpoint                                                                     |
 
 - **Valve knob**: if someone changes the setpoint on a valve, it is adopted for the whole room and sent back to Gladys.
 - **Boiler demand**: a valve silent for more than 20 min is ignored; a valve opening for frost protection does trigger the boiler. Outputs are resynchronized every 5 min.

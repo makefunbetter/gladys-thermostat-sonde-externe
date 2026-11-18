@@ -10,8 +10,8 @@ const devices = JSON.parse(
 test('catalogue Zigbee2MQTT réel : vanne, sonde, sorties multi-voies, lumière exclue', () => {
   const c = parseCatalog(devices);
   assert.deepEqual(
-    c.valves.map((v) => v.name),
-    ['TRV_NICO'],
+    c.valves.map((v) => [v.name, v.min, v.max]),
+    [['TRV_NICO', 4, 35]],
   );
   assert.deepEqual(
     c.sensors.map((s) => [s.name, s.humidity]),

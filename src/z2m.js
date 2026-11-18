@@ -29,7 +29,15 @@ export function parseCatalog(devices) {
     const exposes = d.definition.exposes || [];
 
     if (SUPPORTED_MODELS.includes(d.definition.model)) {
-      valves.push(base);
+      let setpoint = null;
+      walk(exposes, (f) => {
+        if (f.property === 'occupied_heating_setpoint' && f.type === 'numeric') setpoint = f;
+      });
+      valves.push({
+        ...base,
+        min: typeof setpoint?.value_min === 'number' ? setpoint.value_min : null,
+        max: typeof setpoint?.value_max === 'number' ? setpoint.value_max : null,
+      });
       continue;
     }
     if (exposes.some((e) => e.type === 'climate')) continue; // autre vanne ou thermostat : non géré

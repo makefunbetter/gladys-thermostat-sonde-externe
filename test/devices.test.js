@@ -46,6 +46,14 @@ test('thermostat de zone : consigne, mode 0/1, état de fonctionnement, listes d
     ['none', 'o1-l1'],
   );
   assert.equal(f.regulation.supported_options.length, 3);
+  assert.equal(f.hysteresis.type, 'select');
+  assert.deepEqual(
+    f.hysteresis.supported_options.slice(0, 2).map((o) => [o.value, o.label]),
+    [
+      ['0.2', '0,2 °C'],
+      ['0.4', '0,4 °C'],
+    ],
+  );
   assert.deepEqual(index.get('tse:zone:room-r1:mode'), { kind: 'zone', id: 'r1', key: 'mode' });
   assert.equal(featureId('valve', 'v1', 'opening'), 'tse:valve:v1:opening');
 });
@@ -53,5 +61,9 @@ test('thermostat de zone : consigne, mode 0/1, état de fonctionnement, listes d
 test('aucun réglage de vanne ne ressemble à un interrupteur de chauffage', () => {
   const { devices } = buildDevices(catalog, topology, ids);
   const valve = devices.find((d) => d.name === 'Vanne TRV_NICO');
-  assert.ok(!valve.features.some((x) => x.type === 'binary' && !x.read_only));
+  assert.ok(
+    !valve.features.some((x) => x.category === 'switch' && x.type === 'binary' && !x.read_only),
+  );
+  const lock = valve.features.find((x) => x.external_id.endsWith(':lock'));
+  assert.deepEqual([lock.category, lock.type, lock.read_only], ['child-lock', 'binary', false]);
 });

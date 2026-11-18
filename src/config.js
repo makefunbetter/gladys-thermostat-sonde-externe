@@ -9,8 +9,8 @@ export const DEFAULTS = {
   mqtt_password: '',
   mqtt_base_topic: 'zigbee2mqtt',
   default_regulation: REGULATION.TRV_ONOFF,
-  default_hysteresis: 0.4,
-  forced_high_setpoint: 25,
+  default_hysteresis: '0.4',
+  forced_high_setpoint: 'max',
   external_refresh_minutes: 5,
   stale_minutes: 20,
 };
@@ -50,7 +50,8 @@ export function normalizeConfig(raw = {}) {
       closing: 100,
     },
     forced: {
-      highSetpoint: toNumber(c.forced_high_setpoint, DEFAULTS.forced_high_setpoint),
+      highSetpoint:
+        c.forced_high_setpoint === 'max' ? null : toNumber(c.forced_high_setpoint, null), // null = maximum de la vanne
     },
     timing: {
       refreshMs:

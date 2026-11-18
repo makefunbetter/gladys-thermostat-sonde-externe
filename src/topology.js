@@ -49,7 +49,11 @@ export function buildTopology(catalog, created) {
         warnings.push(`« ${device.name} » n'a pas de pièce : attribuez-lui une pièce dans Gladys.`);
         continue;
       }
-      r[kind === 'valve' ? 'valves' : 'sensors'].push({ ieee: found.ieee, name: found.name });
+      r[kind === 'valve' ? 'valves' : 'sensors'].push({
+        ieee: found.ieee,
+        name: found.name,
+        ...(kind === 'valve' ? { min: found.min ?? null, max: found.max ?? null } : {}),
+      });
     } else if (kind === 'output') {
       const found = outputsById.get(id);
       if (!found) warnings.push(`« ${device.name} » n'existe plus dans Zigbee2MQTT : ignorée.`);

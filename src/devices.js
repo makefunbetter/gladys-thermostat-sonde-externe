@@ -21,6 +21,7 @@ export function featureTypes(sdk = {}) {
     catHumidity: pick(C, 'HUMIDITY_SENSOR', 'humidity-sensor'),
     catSwitch: pick(C, 'SWITCH', 'switch'),
     catText: pick(C, 'TEXT', 'text'),
+    catChildLock: pick(C, 'CHILD_LOCK', 'child-lock'),
     typeTarget: pick(T, 'THERMOSTAT.TARGET_TEMPERATURE', 'target-temperature'),
     typeMode: pick(T, 'THERMOSTAT.MODE', 'mode'),
     typeOperating: pick(T, 'THERMOSTAT.OPERATING_STATE', 'operating-state'),
@@ -28,10 +29,19 @@ export function featureTypes(sdk = {}) {
     typeBinary: pick(T, 'SWITCH.BINARY', 'binary'),
     typeDimmer: pick(T, 'SWITCH.DIMMER', 'dimmer'),
     typeSelect: pick(T, 'TEXT.SELECT', 'select'),
+    typeChildLock: pick(T, 'CHILD_LOCK.BINARY', 'binary'),
     unitCelsius: pick(U, 'CELSIUS', 'celsius'),
     unitPercent: pick(U, 'PERCENT', 'percent'),
   };
 }
+
+// Pas de 0,2 °C acceptés par la TRVZB ; 1,5 et 2 °C servent au mode consigne forcée.
+export const HYSTERESIS_VALUES = [0.2, 0.4, 0.6, 0.8, 1, 1.5, 2];
+export const HYSTERESIS_OPTIONS = HYSTERESIS_VALUES.map((v, i) => ({
+  value: v.toFixed(1),
+  label: `${v.toFixed(1).replace('.', ',')} °C`,
+  sort_order: i,
+}));
 
 export const REGULATION_OPTIONS = [
   { value: REGULATION.TRV_ONOFF, label: 'Vanne – tout-ou-rien', sort_order: 0 },
@@ -107,6 +117,16 @@ export function buildDevices(catalog, topology, ids, t = featureTypes()) {
       { key: 'operating', ...operating('En chauffe') },
       { key: 'opening', ...percent('Ouverture max') },
       { key: 'closing', ...percent('Fermeture') },
+      {
+        // Sécurité enfant : bloque la molette de la vanne
+        key: 'lock',
+        name: 'Sécurité enfant',
+        category: t.catChildLock,
+        type: t.typeChildLock,
+        min: 0,
+        max: 1,
+        read_only: false,
+      },
     ]);
   }
 
@@ -174,12 +194,13 @@ export function buildDevices(catalog, topology, ids, t = featureTypes()) {
       },
       {
         key: 'hysteresis',
-        name: 'Hystérésis (dixièmes de °C)',
-        category: t.catSwitch,
-        type: t.typeDimmer,
-        min: 1,
-        max: 20,
+        name: 'Hystérésis',
+        category: t.catText,
+        type: t.typeSelect,
+        min: 0,
+        max: 0,
         read_only: false,
+        supported_options: HYSTERESIS_OPTIONS,
       },
       {
         key: 'circuit',

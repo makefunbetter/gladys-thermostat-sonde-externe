@@ -51,19 +51,19 @@ Planning, dérogation jusqu'au prochain créneau et Arrêt fonctionnent ensuite 
 Sur **Thermostat <pièce>** :
 
 - **Régulation** : _Vanne – tout-ou-rien_, _Vanne – PID_ ou _Gladys – consigne forcée_.
-- **Hystérésis** (en dixièmes de °C : 4 = 0,4 °C) : la vanne se ferme à la consigne et se rouvre à consigne moins l'hystérésis. Ignorée en PID ; arrondie au pas de 0,2 °C quand c'est la vanne qui régule.
+- **Hystérésis** (liste en °C : 0,2 à 1 °C, plus 1,5 et 2 °C) : la vanne se ferme à la consigne et se rouvre à consigne moins l'hystérésis. Ignorée en PID ; arrondie au pas de 0,2 °C quand c'est la vanne qui régule.
 - **Circuit chaudière** : la sortie à allumer quand cette pièce chauffe. Avec une seule sortie, elle est choisie d'office.
 
-Sur **Vanne …** : **Ouverture max** (pour équilibrer un radiateur trop puissant) et **Fermeture** (laissez 100 % : en dessous, la vanne laisse passer de l'eau même fermée). Ignorées en PID.
+Sur **Vanne …** : **Sécurité enfant** (bloque la molette de la vanne ; tant que vous ne l'avez pas réglée dans Gladys, l'intégration n'y touche pas), **Ouverture max** (pour équilibrer un radiateur trop puissant) et **Fermeture** (laissez 100 % : en dessous, la vanne laisse passer de l'eau même fermée). Ignorées en PID.
 
 ## Fonctionnement
 
-|                     | Vanne (tout-ou-rien ou PID)                                     | Gladys – consigne forcée                               |
-| ------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| Qui régule          | La vanne, sur la température de la pièce                        | L'intégration                                          |
-| Envoyé à la vanne   | Consigne + température de la pièce toutes les 5 min             | `heat` + consigne haute pour ouvrir, `off` pour fermer |
-| Si Gladys s'arrête  | La vanne repasse seule sur son capteur interne (au bout de 2 h) | La vanne garde son dernier état                        |
-| Si la sonde se tait | Idem                                                            | Repli : la vanne régule seule à la consigne            |
+|                     | Vanne (tout-ou-rien ou PID)                                     | Gladys – consigne forcée                                                                                                                 |
+| ------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Qui régule          | La vanne, sur la température de la pièce                        | L'intégration                                                                                                                            |
+| Envoyé à la vanne   | Consigne + température de la pièce toutes les 5 min             | Température de la pièce + consigne maximale de la vanne pour l'ouvrir, consigne minimale pour la rendre inactive (elle reste en chauffe) |
+| Si Gladys s'arrête  | La vanne repasse seule sur son capteur interne (au bout de 2 h) | La vanne garde sa dernière consigne, puis repasse sur son capteur interne au bout de 2 h                                                 |
+| Si la sonde se tait | Idem                                                            | Repli : la vanne régule seule à la consigne                                                                                              |
 
 - **Molette de la vanne** : si quelqu'un change la consigne sur une vanne, elle est reprise pour toute la pièce et renvoyée à Gladys.
 - **Demande chaudière** : une vanne muette depuis plus de 20 min est ignorée ; une vanne qui s'ouvre pour le hors-gel déclenche bien la chaudière. La sortie est resynchronisée toutes les 5 min.

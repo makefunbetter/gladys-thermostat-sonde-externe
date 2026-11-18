@@ -122,6 +122,21 @@ test('de bout en bout : découverte, pièce, thermostat, Arrêt, sonde, chaudiè
     assert.equal(pid.smart_temperature_control, true);
     assert.ok(!('temperature_accuracy' in pid));
     assert.equal(gladys.fake.lastState(feature(zone, 'regulation').external_id), 'trv-pid');
+
+    // 7. Hystérésis choisie dans une liste en °C
+    await gladys.fake.setValue(zone, feature(zone, 'regulation'), 'trv-onoff');
+    await gladys.fake.setValue(zone, feature(zone, 'hysteresis'), '0.6');
+    assert.equal(
+      mqtt.sentTo('TRV_NICO').findLast((p) => 'temperature_accuracy' in p).temperature_accuracy,
+      -0.6,
+    );
+    assert.equal(gladys.fake.lastState(feature(zone, 'hysteresis').external_id), '0.6');
+
+    // 8. Sécurité enfant sur la vanne
+    const valve = inRoom(find('Vanne TRV_NICO'), 'r1', 'Chambre Nico');
+    await gladys.fake.setValue(valve, feature(valve, 'lock'), 1);
+    assert.equal(mqtt.sentTo('TRV_NICO').at(-1).child_lock, 'LOCK');
+    assert.equal(gladys.fake.lastState(feature(valve, 'lock').external_id), 1);
   } finally {
     await app.stop();
   }

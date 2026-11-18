@@ -125,29 +125,117 @@
     },
     {
       "key": "default_hysteresis",
-      "type": "number",
+      "type": "select",
       "label": {
-        "en": "Hysteresis (°C)",
-        "fr": "Hystérésis (°C)"
+        "en": "Hysteresis",
+        "fr": "Hystérésis"
       },
       "description": {
         "en": "The valve closes at the setpoint and reopens at setpoint minus hysteresis. Ignored in PID.",
         "fr": "La vanne se ferme à la consigne et se rouvre à consigne moins l'hystérésis. Ignorée en PID."
       },
-      "default": 0.4,
-      "min": 0.1,
-      "max": 2
+      "default": "0.4",
+      "options": [
+        {
+          "value": "0.2",
+          "label": {
+            "en": "0.2 °C",
+            "fr": "0,2 °C"
+          }
+        },
+        {
+          "value": "0.4",
+          "label": {
+            "en": "0.4 °C",
+            "fr": "0,4 °C"
+          }
+        },
+        {
+          "value": "0.6",
+          "label": {
+            "en": "0.6 °C",
+            "fr": "0,6 °C"
+          }
+        },
+        {
+          "value": "0.8",
+          "label": {
+            "en": "0.8 °C",
+            "fr": "0,8 °C"
+          }
+        },
+        {
+          "value": "1.0",
+          "label": {
+            "en": "1.0 °C",
+            "fr": "1,0 °C"
+          }
+        },
+        {
+          "value": "1.5",
+          "label": {
+            "en": "1.5 °C",
+            "fr": "1,5 °C"
+          }
+        },
+        {
+          "value": "2.0",
+          "label": {
+            "en": "2.0 °C",
+            "fr": "2,0 °C"
+          }
+        }
+      ]
     },
     {
       "key": "forced_high_setpoint",
-      "type": "number",
+      "type": "select",
       "label": {
-        "en": "High setpoint sent to open the valve (°C)",
-        "fr": "Consigne haute envoyée pour ouvrir la vanne (°C)"
+        "en": "Forced setpoint mode: setpoint sent to open the valve",
+        "fr": "Consigne forcée : consigne envoyée pour ouvrir la vanne"
       },
-      "default": 25,
-      "min": 18,
-      "max": 35
+      "description": {
+        "en": "The valve compares it with the room temperature. To stop it, the integration sends the valve's minimum setpoint. If Gladys stops while a valve is open, a lower value limits overheating.",
+        "fr": "La vanne la compare à la température de la pièce. Pour l'arrêter, l'intégration envoie la consigne minimale de la vanne. Si Gladys s'arrête vanne ouverte, une valeur plus basse limite la surchauffe."
+      },
+      "default": "max",
+      "options": [
+        {
+          "value": "max",
+          "label": {
+            "en": "Valve maximum",
+            "fr": "Maximum de la vanne"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 °C",
+            "fr": "30 °C"
+          }
+        },
+        {
+          "value": "28",
+          "label": {
+            "en": "28 °C",
+            "fr": "28 °C"
+          }
+        },
+        {
+          "value": "25",
+          "label": {
+            "en": "25 °C",
+            "fr": "25 °C"
+          }
+        },
+        {
+          "value": "22",
+          "label": {
+            "en": "22 °C",
+            "fr": "22 °C"
+          }
+        }
+      ]
     },
     {
       "key": "timing_section",

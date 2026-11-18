@@ -149,37 +149,78 @@ test('régulation PID : seul ce que la vanne accepte est envoyé', () => {
   assert.deepEqual(h.to('TRV'), []);
 });
 
-test('hystérésis de zone (en dixièmes) → temperature_accuracy de la vanne', () => {
+test('hystérésis de zone (liste de choix en °C) → temperature_accuracy de la vanne', () => {
   const h = setup();
   h.c.onValve('TRV', applied());
   h.c.setZoneValue('ch', 'setpoint', 20);
   h.clear();
-  h.c.setZoneValue('ch', 'hysteresis', 6);
+  h.c.setZoneValue('ch', 'hysteresis', '0.6');
   assert.deepEqual(h.to('TRV'), [{ temperature_accuracy: -0.6 }]);
   assert.equal(h.store.getZone('ch').hysteresis, 0.6);
+  assert.equal(h.state('zone', 'ch', 'hysteresis'), '0.6');
+  assert.throws(() => h.c.setZoneValue('ch', 'hysteresis', '6'));
 });
 
-test('consigne forcée : ouvre à consigne − hystérésis, ferme à la consigne', () => {
+test('consigne forcée : la vanne reste en chauffe, consigne max pour ouvrir, min pour la rendre inactive', () => {
+  const h = setup({ zones: [zone('bu', ['VB'], ['TB'])] });
+  h.c.setZoneValue('bu', 'regulation', 'forced');
+  h.c.setZoneValue('bu', 'hysteresis', '0.3');
+  h.c.setZoneValue('bu', 'setpoint', 20);
+  h.c.onValve('VB', applied({ temperature_accuracy: -0.2, occupied_heating_setpoint: 4 }));
+  h.clear();
+  h.c.onSensor('TB', { temperature: 19.6 });
+  // la vanne reçoit aussi la température de la pièce, sinon sa tête chaude la refermerait
+  assert.ok(h.to('VB').some((p) => p.external_temperature_input === 19.6));
+  assert.deepEqual(h.to('VB').at(-1), { occupied_heating_setpoint: 35 });
+  h.c.onValve('VB', { occupied_heating_setpoint: 35 });
+  h.clear();
+  h.c.onSensor('TB', { temperature: 19.8 }); // dans la bande : reste ouverte
+  assert.ok(!h.to('VB').some((p) => 'occupied_heating_setpoint' in p));
+  h.c.onSensor('TB', { temperature: 20.0 });
+  assert.deepEqual(h.to('VB').at(-1), { occupied_heating_setpoint: 4 });
+  assert.ok(!h.to('VB').some((p) => p.system_mode === 'off'));
+});
+
+test('consigne forcée : bornes lues sur la vanne et consigne haute configurable', () => {
+  const zones = [
+    {
+      id: 'bu',
+      name: 'bu',
+      valves: [{ ieee: 'VB', name: 'VB', min: 5, max: 30 }],
+      sensors: [{ ieee: 'TB', name: 'TB' }],
+    },
+  ];
+  const h = setup({ zones });
+  h.c.setZoneValue('bu', 'regulation', 'forced');
+  h.c.setZoneValue('bu', 'setpoint', 20);
+  h.c.onSensor('TB', { temperature: 19 });
+  assert.equal(
+    h.to('VB').findLast((p) => 'occupied_heating_setpoint' in p).occupied_heating_setpoint,
+    30,
+  );
+  h.c.onSensor('TB', { temperature: 21 });
+  assert.equal(
+    h.to('VB').findLast((p) => 'occupied_heating_setpoint' in p).occupied_heating_setpoint,
+    5,
+  );
+
+  const g = setup({ zones, extra: { forced_high_setpoint: '25' } });
+  g.c.setZoneValue('bu', 'regulation', 'forced');
+  g.c.setZoneValue('bu', 'setpoint', 20);
+  g.c.onSensor('TB', { temperature: 19 });
+  assert.equal(
+    g.to('VB').findLast((p) => 'occupied_heating_setpoint' in p).occupied_heating_setpoint,
+    25,
+  );
+});
+
+test('consigne forcée : Arrêt de Gladys → vrai off (hors-gel de la vanne)', () => {
   const h = setup({ zones: [zone('bu', ['VB'], ['TB'])] });
   h.c.setZoneValue('bu', 'regulation', 'forced');
   h.c.setZoneValue('bu', 'setpoint', 20);
-  h.c.onValve('VB', {
-    temperature_sensor_select: 'local_temperature',
-    smart_temperature_control: false,
-    temperature_accuracy: -0.2,
-    valve_opening_degree: 100,
-    valve_closing_degree: 100,
-    system_mode: 'off',
-  });
-  h.clear();
-  h.c.onSensor('TB', { temperature: 19.6 });
-  assert.deepEqual(h.to('VB').at(-1), { system_mode: 'heat', occupied_heating_setpoint: 25 });
-  h.c.onValve('VB', { system_mode: 'heat', occupied_heating_setpoint: 25 });
-  h.clear();
-  h.c.onSensor('TB', { temperature: 19.8 });
-  assert.deepEqual(h.to('VB'), []);
-  h.c.onSensor('TB', { temperature: 20.0 });
-  assert.deepEqual(h.to('VB').at(-1), { system_mode: 'off' });
+  h.c.onSensor('TB', { temperature: 19 });
+  h.c.setZoneValue('bu', 'mode', MODE.OFF);
+  assert.equal(h.to('VB').at(-1).system_mode, 'off');
 });
 
 test('consigne forcée : sonde muette → repli sur la régulation interne', () => {
@@ -290,4 +331,27 @@ test('commande inconnue refusée (Gladys marque la commande en échec)', () => {
   const h = setup();
   assert.throws(() => h.c.handleCommand({ kind: 'valve', id: 'TRV', key: 'pid' }, 1));
   assert.throws(() => h.c.handleCommand({ kind: 'zone', id: 'ch', key: 'regulation' }, 'turbo'));
+});
+
+test('sécurité enfant : verrouillage choisi dans Gladys, maintenu même en PID', () => {
+  const h = setup();
+  h.c.onValve('TRV', applied({ child_lock: 'UNLOCK' }));
+  h.c.setZoneValue('ch', 'setpoint', 20);
+  assert.equal(h.state('valve', 'TRV', 'lock'), 0); // état lu sur la vanne tant qu'on n'a rien choisi
+  h.clear();
+  h.c.setValveSetting('TRV', 'lock', 1);
+  assert.deepEqual(h.to('TRV'), [{ child_lock: 'LOCK' }]);
+  assert.equal(h.state('valve', 'TRV', 'lock'), 1);
+  assert.equal(h.store.getValve('TRV').childLock, true);
+  h.c.onValve('TRV', { child_lock: 'LOCK' });
+  h.clear();
+  h.c.setZoneValue('ch', 'regulation', 'trv-pid');
+  assert.ok(!h.to('TRV').some((p) => p.child_lock === 'UNLOCK'));
+  h.c.setValveSetting('TRV', 'lock', 0);
+  assert.equal(h.to('TRV').at(-1).child_lock, 'UNLOCK');
+});
+
+test('sécurité enfant : non choisie dans Gladys → on ne touche pas à la vanne', () => {
+  const h = setup();
+  assert.ok(!h.to('TRV').some((p) => 'child_lock' in p));
 });
