@@ -88,6 +88,7 @@ tag, reads the manifest from the image labels and keeps the configuration and `/
 3. First release only: make the `ghcr.io` package **public** (Packages → package settings).
 4. The repository carries the `gladys-assistant-integration` topic: the store indexer picks
    up the new version within an hour.
+   
 
 ## License
 
