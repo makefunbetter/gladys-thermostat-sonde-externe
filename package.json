@@ -1,6 +1,6 @@
 {
   "name": "gladys-thermostat-sonde-externe",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Gladys Assistant: room sensor for Sonoff TRVZB valves, forced setpoint mode, frost-safe Off and boiler demand.",
   "type": "module",

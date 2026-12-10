@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-10
+
 ### Added
 
 - Nothing to type: valves (Sonoff TRVZB), temperature sensors and relay outputs
@@ -42,3 +44,6 @@ the notes of the version's GitHub Release.
 
 - Documentation: README and docs describe the Zigbee2MQTT reporting values and
   how to set them by hand when the automatic setting is off or refused.
+
+[Unreleased]: https://github.com/makefunbetter/gladys-thermostat-sonde-externe/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/makefunbetter/gladys-thermostat-sonde-externe/releases/tag/v0.6.1
